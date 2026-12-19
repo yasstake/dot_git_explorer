@@ -12,6 +12,7 @@ VS Code に依存しない純粋な Node モジュール。拡張側（ツリー
 | `chunkFile.ts` | commit-graph と multi-pack-index が共通で使うチャンク表の解析 |
 | `commitGraph.ts` | commit-graph（単体・分割チェーン）のデコードと表示 |
 | `multiPackIndex.ts` | multi-pack-index のデコードと表示 |
+| `reflog.ts` | reflog（`logs/` 配下）の1行ずつの分解と表示 |
 | `store.ts` | loose / pack を問わず oid から object を探して読む入口 |
 | `indexFile.ts` | `.git/index` のデコードと表示 |
 | `format.ts` | デコード結果を読み取り専用テキストに整形（バイナリ blob は hexdump）|

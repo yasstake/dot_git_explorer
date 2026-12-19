@@ -36,6 +36,11 @@ A VS Code extension that shows the contents of your workspace's `.git` directory
   order (OIDF, OIDL, CDAT, GDA2/GDO2, EDGE, BIDX/BDAT Bloom filters, BASE) and the checksum.
 - Click `objects/pack/multi-pack-index` to see one row per object (pack and offset), then the
   header, chunk table and every chunk (PNAM, OIDF, OIDL, OOFF, LOFF, RIDX, BTMP) and the checksum.
+- Click a reflog (`logs/HEAD`, `logs/refs/...`) to see the entries newest first like
+  `git reflog` (`main@{0}`, `main@{1}`, ...), then every line in file order split into old
+  object, new object, name, email, time, timezone and message (created / moved / deleted and
+  the action are noted). The view updates when git appends to the log. Right-click → Open Raw
+  File for the text itself.
 - Short hints next to well-known entries (`refs/heads` → local branches, etc.).
 - Works with worktrees and submodules (`.git` file containing `gitdir: ...`).
 - Multi-root workspaces: one root node per repository.

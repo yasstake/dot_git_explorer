@@ -8,6 +8,7 @@ import { locateObject, readObjectContent } from './git/store';
 import { hashLengthFor } from './gitDir';
 import { COMMIT_GRAPH_SCHEME, MIDX_SCHEME } from './graphView';
 import { ObjectViewProvider, OBJECT_SCHEME } from './objectView';
+import { REFLOG_SCHEME } from './reflogView';
 
 export const PACK_INDEX_SCHEME = 'dotgit-idx';
 export const PACK_SCHEME = 'dotgit-pack';
@@ -115,7 +116,7 @@ export class PackViewProvider implements vscode.TextDocumentContentProvider, vsc
 /** Makes object ids clickable in every decoded view: opens the loose object or the packed entry. */
 export class ObjectLinkProvider implements vscode.DocumentLinkProvider {
   static readonly schemes = [
-    OBJECT_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PACK_ENTRY_SCHEME, COMMIT_GRAPH_SCHEME, MIDX_SCHEME,
+    OBJECT_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PACK_ENTRY_SCHEME, COMMIT_GRAPH_SCHEME, MIDX_SCHEME, REFLOG_SCHEME,
   ];
 
   async provideDocumentLinks(doc: vscode.TextDocument, token: vscode.CancellationToken): Promise<vscode.DocumentLink[]> {
