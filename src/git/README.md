@@ -17,6 +17,8 @@ VS Code に依存しない純粋な Node モジュール。拡張側（ツリー
 | `ewah.ts` | EWAH 圧縮ビットマップの展開 |
 | `bitmapFile.ts` | 到達可能性ビットマップ（.bitmap）のデコード、XOR チェーンの解決、表示 |
 | `packContext.ts` | .rev / .bitmap が対応する .idx / multi-pack-index を探して位置を oid に対応づける |
+| `refFile.ts` | HEAD・refs・packed-refs・FETCH_HEAD の1行ずつの分解と表示 |
+| `objectWalk.ts` | ref が指す object と、object が指す object（commit → tree・親、tree → エントリ、tag → 対象）の列挙 |
 | `store.ts` | loose / pack を問わず oid から object を探して読む入口 |
 | `indexFile.ts` | `.git/index` のデコードと表示 |
 | `format.ts` | デコード結果を読み取り専用テキストに整形（バイナリ blob は hexdump）|

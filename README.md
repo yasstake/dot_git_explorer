@@ -42,6 +42,12 @@ A VS Code extension that shows the contents of your workspace's `.git` directory
   bitmaps and every commit's bitmap with each EWAH word as stored, the lookup table and the
   name-hash cache. The objects reachable from each bitmapped commit (decoded and with the XOR
   chains undone) are shown separately, marked as computed by the viewer.
+- Click `HEAD`, a file under `refs/`, `packed-refs` or `FETCH_HEAD` to see where each ref
+  leads (`HEAD -> refs/heads/main -> <commit>`, with the commit's subject), then every stored
+  line split into its fields. Ref names and object ids are links.
+- Expand those ref nodes in the tree to walk the objects: ref → commit → tree / parents →
+  sub-trees → blobs (annotated tags → their target). Clicking any object opens its decoded view,
+  whether it is loose or packed.
 - Click a reflog (`logs/HEAD`, `logs/refs/...`) to see the entries newest first like
   `git reflog` (`main@{0}`, `main@{1}`, ...), then every line in file order split into old
   object, new object, name, email, time, timezone and message (created / moved / deleted and

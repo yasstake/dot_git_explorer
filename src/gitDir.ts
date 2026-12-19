@@ -177,6 +177,15 @@ export function isPackBitmap(relPath: string): boolean {
   return /^objects\/pack\/(?:pack|multi-pack-index)-[^/]+\.bitmap$/.test(p);
 }
 
+/** True for ref files: HEAD-like files at the top, refs/..., packed-refs (also in linked worktrees). */
+export function isRefFile(relPath: string): boolean {
+  const p = relPath.split(path.sep).join('/').replace(/^worktrees\/[^/]+\//, '');
+  return (
+    /^(?:HEAD|ORIG_HEAD|FETCH_HEAD|MERGE_HEAD|CHERRY_PICK_HEAD|REVERT_HEAD|BISECT_HEAD|AUTO_MERGE|packed-refs)$/.test(p) ||
+    /^refs\/.+/.test(p)
+  );
+}
+
 /** True for index files (the staging area) that can be shown with the decoded index view. */
 export function isIndexFile(relPath: string): boolean {
   const p = relPath.split(path.sep).join('/');
