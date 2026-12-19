@@ -1,0 +1,97 @@
+{
+  "name": "dot-git-explorer",
+  "displayName": "Dot Git Explorer",
+  "description": "Browse the contents of the .git directory in an Explorer-like tree view.",
+  "version": "0.0.1",
+  "publisher": "yasstake",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yasstake/dot_git_explorer"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./out/src/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "views": {
+      "explorer": [
+        {
+          "id": "dotGitExplorer",
+          "name": ".git",
+          "icon": "$(git-commit)"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "dotGitExplorer",
+        "contents": "No .git directory was found in the open workspace folders."
+      }
+    ],
+    "commands": [
+      {
+        "command": "dotGitExplorer.refresh",
+        "title": "Refresh",
+        "category": "Dot Git Explorer",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "dotGitExplorer.revealInOS",
+        "title": "Reveal in File Explorer",
+        "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.copyPath",
+        "title": "Copy Path",
+        "category": "Dot Git Explorer"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "dotGitExplorer.refresh",
+          "when": "view == dotGitExplorer",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "dotGitExplorer.revealInOS",
+          "when": "view == dotGitExplorer && viewItem =~ /^gitEntry/"
+        },
+        {
+          "command": "dotGitExplorer.copyPath",
+          "when": "view == dotGitExplorer && viewItem =~ /^gitEntry/"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "dotGitExplorer.revealInOS",
+          "when": "false"
+        },
+        {
+          "command": "dotGitExplorer.copyPath",
+          "when": "false"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "test": "npm run compile && node --test \"out/test/*.test.js\"",
+    "test:integration": "npm run compile && node out/test/integration/runTest.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/vscode": "^1.85.0",
+    "@vscode/test-electron": "^4.0.0",
+    "typescript": "^5.9.3"
+  }
+}
