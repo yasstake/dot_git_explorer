@@ -1,8 +1,11 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { describeEntry, isIndexFile, isKnownBinary, isLooseObject, listDir, resolveGitDir } from './gitDir';
+import {
+  describeEntry, isIndexFile, isKnownBinary, isLooseObject, isPackFile, isPackIndex, listDir, resolveGitDir,
+} from './gitDir';
 import { IndexViewProvider } from './indexView';
 import { ObjectViewProvider } from './objectView';
+import { PackViewProvider } from './packView';
 
 /** A node in the tree: either a repository root (one per workspace folder) or a path under it. */
 export class GitNode {
@@ -82,6 +85,18 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
         };
         item.iconPath = new vscode.ThemeIcon('symbol-object');
         item.contextValue = 'gitEntry.file.object';
+      } else if (isPackIndex(node.relPath) || isPackFile(node.relPath)) {
+        const isIdx = isPackIndex(node.relPath);
+        item.command = {
+          command: 'vscode.open',
+          title: isIdx ? 'Open Decoded Pack Index' : 'Open Decoded Pack',
+          arguments: [
+            isIdx ? PackViewProvider.indexUri(node.fullPath, node.gitDir) : PackViewProvider.packUri(node.fullPath, node.gitDir),
+            { preview: true },
+          ],
+        };
+        item.iconPath = new vscode.ThemeIcon(isIdx ? 'list-ordered' : 'package');
+        item.contextValue = isIdx ? 'gitEntry.file.packIndex' : 'gitEntry.file.pack';
       } else if (isKnownBinary(node.relPath)) {
         // Let VS Code pick a suitable editor (it offers "open anyway" / hex editor for binaries).
         item.command = { command: 'vscode.open', title: 'Open', arguments: [uri] };

@@ -2,10 +2,14 @@ import * as vscode from 'vscode';
 import { GitNode, GitTreeProvider } from './gitTreeProvider';
 import { INDEX_SCHEME, IndexViewProvider } from './indexView';
 import { OBJECT_SCHEME, ObjectViewProvider } from './objectView';
+import {
+  ObjectLinkProvider, PACK_ENTRY_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PackViewProvider,
+} from './packView';
 
 export function activate(context: vscode.ExtensionContext): { provider: GitTreeProvider } {
   const provider = new GitTreeProvider();
   const objectView = new ObjectViewProvider();
+  const packView = new PackViewProvider();
   const view = vscode.window.createTreeView('dotGitExplorer', {
     treeDataProvider: provider,
     showCollapseAll: true,
@@ -21,6 +25,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     timer = setTimeout(() => {
       provider.refresh();
       objectView.refreshAll(); // ref labels in open object views may have changed
+      packView.refreshAll();
     }, 500);
   };
   const rebuildWatchers = async () => {
@@ -45,7 +50,14 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     vscode.workspace.registerTextDocumentContentProvider(INDEX_SCHEME, indexView),
     objectView,
     vscode.workspace.registerTextDocumentContentProvider(OBJECT_SCHEME, objectView),
-    vscode.languages.registerDocumentLinkProvider({ scheme: OBJECT_SCHEME }, objectView),
+    packView,
+    vscode.workspace.registerTextDocumentContentProvider(PACK_INDEX_SCHEME, packView),
+    vscode.workspace.registerTextDocumentContentProvider(PACK_SCHEME, packView),
+    vscode.workspace.registerTextDocumentContentProvider(PACK_ENTRY_SCHEME, packView),
+    vscode.languages.registerDocumentLinkProvider(
+      ObjectLinkProvider.schemes.map((scheme) => ({ scheme })),
+      new ObjectLinkProvider(),
+    ),
     vscode.commands.registerCommand('dotGitExplorer.openRaw', (node: GitNode) =>
       vscode.commands.executeCommand('vscode.open', vscode.Uri.file(node.fullPath)),
     ),

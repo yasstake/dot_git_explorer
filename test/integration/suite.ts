@@ -43,5 +43,18 @@ export async function run(): Promise<void> {
   assert.match(objText, /PART 2  FILE LAYOUT/);
   assert.match(objText, /type         commit/);
   assert.match(objText, /refs here    HEAD -> main/);
+
+  // The .idx and .pack files open decoded.
+  const packDir = (await provider.getChildren(objects)).find((n) => n.relPath.endsWith('pack'))!;
+  for (const node of await provider.getChildren(packDir)) {
+    const it = provider.getTreeItem(node);
+    if (node.relPath.endsWith('.pack') || node.relPath.endsWith('.idx')) {
+      assert.match(it.contextValue ?? '', /^gitEntry\.file\.(pack|packIndex)$/);
+      await vscode.commands.executeCommand(it.command!.command, ...(it.command!.arguments ?? []));
+      const t = vscode.window.activeTextEditor?.document.getText() ?? '';
+      assert.match(t, /PART 2  FILE LAYOUT/);
+      assert.match(t, new RegExp(commitOid));
+    }
+  }
   console.log('integration test passed');
 }

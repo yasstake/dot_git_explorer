@@ -128,6 +128,18 @@ export function isLooseObject(relPath: string): boolean {
   return /^objects\/[0-9a-f]{2}\/(?:[0-9a-f]{38}|[0-9a-f]{62})$/.test(p);
 }
 
+/** True for packfiles (objects/pack/*.pack). */
+export function isPackFile(relPath: string): boolean {
+  const p = relPath.split(path.sep).join('/');
+  return /^objects\/pack\/[^/]+\.pack$/.test(p);
+}
+
+/** True for pack index files (objects/pack/*.idx). */
+export function isPackIndex(relPath: string): boolean {
+  const p = relPath.split(path.sep).join('/');
+  return /^objects\/pack\/[^/]+\.idx$/.test(p);
+}
+
 /** True for index files (the staging area) that can be shown with the decoded index view. */
 export function isIndexFile(relPath: string): boolean {
   const p = relPath.split(path.sep).join('/');
