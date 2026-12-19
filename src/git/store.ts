@@ -45,3 +45,32 @@ export async function readAnyObject(gitDir: string, oid: string, hashLength = 20
   const r = await readObjectContent(gitDir, oid, hashLength);
   return r && parseObject(oid, { type: r.type as ObjectType, size: r.content.length, body: r.content });
 }
+
+/** Type, location and a one-line description of an object, for summaries and tree labels. */
+export async function describeObject(gitDir: string, oid: string, hashLength = 20, packs?: string[]):
+  Promise<{ type?: string; summary?: string; where?: 'loose' | 'packed'; content?: Buffer }> {
+  const loc = await locateObject(gitDir, oid, hashLength, packs);
+  if (!loc) {
+    return {};
+  }
+  const r = await readObjectContent(gitDir, oid, hashLength).catch(() => undefined);
+  if (!r) {
+    return { where: loc.kind };
+  }
+  let summary: string | undefined;
+  if (r.type === 'commit' || r.type === 'tag') {
+    const text = r.content.toString('utf8');
+    const sep = text.indexOf('\n\n');
+    summary = sep >= 0 ? text.slice(sep + 2).split('\n')[0] : '';
+    if (r.type === 'tag') {
+      const target = /^object (\S+)/m.exec(text)?.[1];
+      const ttype = /^type (\S+)/m.exec(text)?.[1];
+      summary = `${summary}${target ? ` -> ${ttype ?? 'object'} ${target}` : ''}`;
+    }
+  } else if (r.type === 'blob') {
+    summary = `${r.content.length} bytes`;
+  } else if (r.type === 'tree') {
+    summary = 'directory listing';
+  }
+  return { type: r.type, summary, where: loc.kind, content: r.content };
+}

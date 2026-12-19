@@ -12,6 +12,7 @@ import { hashLengthFor } from './gitDir';
 import { COMMIT_GRAPH_SCHEME, MIDX_SCHEME } from './graphView';
 import { ObjectViewProvider, OBJECT_SCHEME } from './objectView';
 import { REFLOG_SCHEME } from './reflogView';
+import { REF_SCHEME, RefViewProvider } from './refView';
 
 export const PACK_INDEX_SCHEME = 'dotgit-idx';
 export const PACK_SCHEME = 'dotgit-pack';
@@ -149,7 +150,7 @@ export class PackViewProvider implements vscode.TextDocumentContentProvider, vsc
 export class ObjectLinkProvider implements vscode.DocumentLinkProvider {
   static readonly schemes = [
     OBJECT_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PACK_ENTRY_SCHEME, COMMIT_GRAPH_SCHEME, MIDX_SCHEME, REFLOG_SCHEME,
-    REV_SCHEME, BITMAP_SCHEME,
+    REV_SCHEME, BITMAP_SCHEME, REF_SCHEME,
   ];
 
   async provideDocumentLinks(doc: vscode.TextDocument, token: vscode.CancellationToken): Promise<vscode.DocumentLink[]> {
@@ -180,6 +181,29 @@ export class ObjectLinkProvider implements vscode.DocumentLinkProvider {
         links.push(link);
       }
     }
+    if (doc.uri.scheme === REF_SCHEME) {
+      links.push(...await refNameLinks(doc, text, gitDir));
+    }
     return links;
   }
+}
+
+/** In ref views, make ref names (refs/heads/main, ...) open that ref's file, or packed-refs. */
+async function refNameLinks(doc: vscode.TextDocument, text: string, gitDir: string): Promise<vscode.DocumentLink[]> {
+  const links: vscode.DocumentLink[] = [];
+  const re = /\brefs\/[^\s()\[\]]+/g;
+  const exists = (p: string) => fs.promises.access(p).then(() => true, () => false);
+  const packedPath = path.join(gitDir, 'packed-refs');
+  const hasPacked = await exists(packedPath);
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    const file = path.join(gitDir, ...m[0].split('/'));
+    const target = (await exists(file)) ? file : hasPacked ? packedPath : undefined;
+    if (target && vscode.Uri.file(target).path !== doc.uri.path) {
+      const link = new vscode.DocumentLink(
+        new vscode.Range(doc.positionAt(m.index), doc.positionAt(m.index + m[0].length)), RefViewProvider.uriFor(target, gitDir));
+      link.tooltip = target === packedPath ? 'Open packed-refs' : 'Open this ref';
+      links.push(link);
+    }
+  }
+  return links;
 }

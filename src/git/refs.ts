@@ -169,3 +169,32 @@ export function buildRefLabels(refs: Ref[]): Map<string, string[]> {
   }
   return labels;
 }
+
+export interface RefStep {
+  name: string;
+  /** Where the value was read: a loose ref file or a packed-refs line. */
+  source: 'loose' | 'packed';
+  /** "ref: <target>" for symbolic refs. */
+  symbolicTarget?: string;
+  oid?: string;
+}
+
+/**
+ * Follow a ref the way git does, recording every step: e.g.
+ * HEAD (loose, ref: refs/heads/main) -> refs/heads/main (packed, <oid>).
+ * The last step has `oid` set, or neither field when the target does not exist yet.
+ */
+export async function resolveRefChain(gitDir: string, name: string): Promise<{ steps: RefStep[]; missing?: string }> {
+  const packed = new Map(parsePackedRefs((await readText(path.join(gitDir, 'packed-refs'))) ?? '').map((r) => [r.name, r]));
+  const steps: RefStep[] = [];
+  let cur: string | undefined = name;
+  for (let depth = 0; cur && depth < 10; depth++) {
+    const v = await readRefValue(gitDir, cur, packed);
+    if (!v) {
+      return { steps, missing: cur };
+    }
+    steps.push({ name: cur, source: v.source, symbolicTarget: v.symbolicTarget, oid: v.oid });
+    cur = v.symbolicTarget;
+  }
+  return { steps };
+}

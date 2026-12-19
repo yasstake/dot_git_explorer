@@ -21,13 +21,24 @@ export async function run(): Promise<void> {
   const branches = await provider.getChildren(heads);
   assert.deepEqual(branches.map((b) => b.relPath.split(/[\\/]/).pop()), ['main']);
 
-  // Clicking HEAD opens it in an editor.
+  // Clicking HEAD opens it decoded: where it leads, and the stored line.
   const head = top.find((n) => n.relPath === 'HEAD')!;
   const item = provider.getTreeItem(head);
   assert.equal(item.command?.command, 'vscode.open');
+  assert.equal(item.collapsibleState, vscode.TreeItemCollapsibleState.Collapsed);
   await vscode.commands.executeCommand(item.command!.command, ...(item.command!.arguments ?? []));
-  const text = vscode.window.activeTextEditor?.document.getText();
-  assert.equal(text?.trim(), 'ref: refs/heads/main');
+  const text = vscode.window.activeTextEditor?.document.getText() ?? '';
+  assert.match(text, /ref: refs\/heads\/main/);
+
+  // Expanding HEAD walks to the commit, its tree and the blob a.txt.
+  const [commitNode] = await provider.getChildren(head);
+  assert.equal(commitNode.objectNode?.type, 'commit');
+  const treeNode = (await provider.getChildren(commitNode)).find((n) => n.objectNode?.name === 'tree')!;
+  const blobNode = (await provider.getChildren(treeNode)).find((n) => n.objectNode?.name === 'a.txt')!;
+  assert.equal(blobNode.objectNode?.type, 'blob');
+  const bi = provider.getTreeItem(blobNode);
+  await vscode.commands.executeCommand(bi.command!.command, ...(bi.command!.arguments ?? []));
+  assert.match(vscode.window.activeTextEditor?.document.getText() ?? '', /\| hello/);
 
   // Clicking a loose object opens the decoded view, with the commit labelled by HEAD.
   const objects = top.find((n) => n.relPath === 'objects')!;

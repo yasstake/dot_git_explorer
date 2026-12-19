@@ -1,15 +1,18 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
 import {
-  describeEntry, hashLengthFor, isCommitGraph, isIndexFile, isKnownBinary, isLooseObject, isMultiPackIndex, isPackBitmap, isPackFile, isPackIndex, isReflog, isRevIndex, listDir,
+  describeEntry, hashLengthFor, isCommitGraph, isIndexFile, isKnownBinary, isLooseObject, isMultiPackIndex, isPackBitmap, isPackFile, isPackIndex, isRefFile, isReflog, isRevIndex, listDir,
   resolveGitDir,
 } from './gitDir';
-import { PackReader } from './git/packFile';
+import { listPacks, PackReader } from './git/packFile';
+import { ObjectLink, objectChildren, refTargets } from './git/objectWalk';
+import { describeObject, locateObject } from './git/store';
 import { GraphViewProvider } from './graphView';
 import { IndexViewProvider } from './indexView';
 import { ObjectViewProvider } from './objectView';
 import { PackViewProvider } from './packView';
 import { ReflogViewProvider } from './reflogView';
+import { RefViewProvider } from './refView';
 
 /** One object stored inside a .pack file, shown as a child of the pack node. */
 export interface PackEntryInfo {
@@ -24,6 +27,20 @@ export interface PackEntryInfo {
   baseOid?: string;
 }
 
+/** An object reached from a ref (or from another object), shown as a child node. */
+export interface ObjectNodeInfo {
+  oid: string;
+  /** How the parent refers to it ("tree", "parent", a file name, a ref name). */
+  name: string;
+  type?: string;
+  summary?: string;
+  mode?: string;
+  /** Where the object view opens (loose object or packed entry); undefined if not found. */
+  uri?: vscode.Uri;
+  /** Unique path of names from the ref file, for tree item ids. */
+  key: string;
+}
+
 /**
  * A node in the tree: a repository root (one per workspace folder), a path under it,
  * or an object inside a .pack file (`packEntry` set; `fullPath` is then the pack file).
@@ -35,6 +52,7 @@ export class GitNode {
     readonly isDirectory: boolean,
     readonly rootLabel?: string,
     readonly packEntry?: PackEntryInfo,
+    readonly objectNode?: ObjectNodeInfo,
   ) {}
 
   get relPath(): string {
@@ -82,8 +100,11 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
     if (node.packEntry) {
       return this.packEntryItem(node, node.packEntry);
     }
+    if (node.objectNode) {
+      return this.objectItem(node.objectNode);
+    }
 
-    const expandable = node.isDirectory || isPackFile(node.relPath);
+    const expandable = node.isDirectory || isPackFile(node.relPath) || isRefFile(node.relPath);
     const item = new vscode.TreeItem(
       uri,
       expandable ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None,
@@ -147,6 +168,14 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
         };
         item.iconPath = new vscode.ThemeIcon(isGraph ? 'git-merge' : 'library');
         item.contextValue = isGraph ? 'gitEntry.file.commitGraph' : 'gitEntry.file.midx';
+      } else if (isRefFile(node.relPath)) {
+        // Shown decoded with where it leads; expand to walk commit -> tree -> blob.
+        item.command = {
+          command: 'vscode.open',
+          title: 'Open Decoded Ref',
+          arguments: [RefViewProvider.uriFor(node.fullPath, node.gitDir), { preview: true }],
+        };
+        item.contextValue = 'gitEntry.file.ref';
       } else if (isReflog(node.relPath)) {
         // Text, but shown split into fields with clickable object ids; Open Raw File shows the text itself.
         item.command = {
@@ -165,6 +194,48 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
       }
     }
     return item;
+  }
+
+  private objectItem(o: ObjectNodeInfo): vscode.TreeItem {
+    const type = o.type ?? '?';
+    const expandable = o.uri !== undefined && (type === 'commit' || type === 'tree' || type === 'tag');
+    const item = new vscode.TreeItem(`${o.name}`,
+      expandable ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None);
+    item.id = o.key;
+    item.description = `${type} ${o.oid.slice(0, 12)}${o.summary ? `  ${o.summary}` : ''}${o.uri ? '' : '  (not found)'}`;
+    item.tooltip = [`${type} ${o.oid}`, ...(o.mode ? [`mode ${o.mode}`] : []), ...(o.summary ? [o.summary] : [])].join('\n');
+    item.iconPath = new vscode.ThemeIcon(
+      type === 'commit' ? 'git-commit' : type === 'tree' ? 'folder' : type === 'tag' ? 'tag'
+        : type.startsWith('commit') ? 'repo' : 'file');
+    item.contextValue = 'gitEntry.object';
+    if (o.uri) {
+      item.command = { command: 'vscode.open', title: 'Open Object', arguments: [o.uri, { preview: true }] };
+    }
+    return item;
+  }
+
+  /** Turn object links into child nodes, locating each object so a click can open it. */
+  private async toObjectNodes(node: GitNode, links: ObjectLink[], parentKey: string, describe: boolean): Promise<GitNode[]> {
+    const hashLength = await hashLengthFor(node.gitDir);
+    const packs = await listPacks(node.gitDir);
+    const out: GitNode[] = [];
+    for (const l of links) {
+      const loc = await locateObject(node.gitDir, l.oid, hashLength, packs);
+      let type = l.typeHint;
+      let summary: string | undefined;
+      if (loc && (describe || !type || type === 'commit' || type === 'tag')) {
+        const d = await describeObject(node.gitDir, l.oid, hashLength, packs).catch(() => ({} as { type?: string; summary?: string }));
+        type = d.type ?? type;
+        summary = d.summary;
+      }
+      const uri = !loc ? undefined : loc.kind === 'loose'
+        ? ObjectViewProvider.uriFor(loc.path, node.gitDir)
+        : PackViewProvider.entryUri(loc.packPath, loc.offset, node.gitDir);
+      out.push(new GitNode(node.fullPath, node.gitDir, false, undefined, undefined, {
+        oid: l.oid, name: l.name, type, summary, mode: l.mode, uri, key: `${parentKey}/${l.name}@${l.oid}`,
+      }));
+    }
+    return out;
   }
 
   private packEntryItem(node: GitNode, e: PackEntryInfo): vscode.TreeItem {
@@ -211,8 +282,8 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
     if (node.isRoot) {
       return undefined;
     }
-    if (node.packEntry) {
-      return new GitNode(node.fullPath, node.gitDir, false);
+    if (node.packEntry || node.objectNode) {
+      return undefined; // only used by reveal(), which this view does not call for these nodes
     }
     const parentPath = path.dirname(node.fullPath);
     if (parentPath === node.gitDir) {
@@ -222,8 +293,29 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
   }
 
   private async listChildren(node: GitNode): Promise<GitNode[]> {
+    if (node.objectNode) {
+      try {
+        const o = node.objectNode;
+        const { children } = await objectChildren(node.gitDir, o.oid, await hashLengthFor(node.gitDir), await listPacks(node.gitDir));
+        return this.toObjectNodes(node, children, o.key, false);
+      } catch (err) {
+        vscode.window.showWarningMessage(`Dot Git Explorer: cannot read object ${node.objectNode.oid}: ${String(err)}`);
+        return [];
+      }
+    }
     if (!node.isDirectory) {
-      return isPackFile(node.relPath) && !node.packEntry ? this.listPackEntries(node) : [];
+      if (isPackFile(node.relPath) && !node.packEntry) {
+        return this.listPackEntries(node);
+      }
+      if (isRefFile(node.relPath)) {
+        try {
+          return this.toObjectNodes(node, await refTargets(node.gitDir, node.fullPath), node.fullPath, true);
+        } catch (err) {
+          vscode.window.showWarningMessage(`Dot Git Explorer: cannot resolve ${node.fullPath}: ${String(err)}`);
+          return [];
+        }
+      }
+      return [];
     }
     try {
       const entries = await listDir(node.fullPath);
