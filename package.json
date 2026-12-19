@@ -101,6 +101,24 @@
         "title": "%command.selectLanguage%",
         "category": "Dot Git Explorer",
         "icon": "$(globe)"
+      },
+      {
+        "command": "dotGitExplorer.startSnapshot",
+        "title": "%command.startSnapshot%",
+        "category": "Dot Git Explorer",
+        "icon": "$(record)"
+      },
+      {
+        "command": "dotGitExplorer.clearSnapshot",
+        "title": "%command.clearSnapshot%",
+        "category": "Dot Git Explorer",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "dotGitExplorer.showSnapshotChanges",
+        "title": "%command.showSnapshotChanges%",
+        "category": "Dot Git Explorer",
+        "icon": "$(list-unordered)"
       }
     ],
     "menus": {
@@ -109,6 +127,21 @@
           "command": "dotGitExplorer.refresh",
           "when": "view == dotGitExplorer || view == dotGitObjects",
           "group": "navigation"
+        },
+        {
+          "command": "dotGitExplorer.startSnapshot",
+          "when": "view == dotGitExplorer && !dotGitExplorer.tracking",
+          "group": "navigation@1"
+        },
+        {
+          "command": "dotGitExplorer.clearSnapshot",
+          "when": "view == dotGitExplorer && dotGitExplorer.tracking",
+          "group": "navigation@1"
+        },
+        {
+          "command": "dotGitExplorer.showSnapshotChanges",
+          "when": "view == dotGitExplorer && dotGitExplorer.tracking",
+          "group": "navigation@2"
         },
         {
           "command": "dotGitExplorer.selectLanguage",
@@ -158,6 +191,18 @@
         {
           "command": "dotGitExplorer.openDecoded",
           "when": "false"
+        },
+        {
+          "command": "dotGitExplorer.clearSnapshot",
+          "when": "dotGitExplorer.tracking"
+        },
+        {
+          "command": "dotGitExplorer.startSnapshot",
+          "when": "!dotGitExplorer.tracking"
+        },
+        {
+          "command": "dotGitExplorer.showSnapshotChanges",
+          "when": "dotGitExplorer.tracking"
         }
       ]
     },

@@ -11,6 +11,7 @@ import { OBJECT_SCHEME, ObjectViewProvider } from './objectView';
 import { STATE_SCHEME, StateViewProvider } from './stateView';
 import { refreshAllViews, withPurpose } from './purposeWrap';
 import { Locale, setLocale } from './git/i18n';
+import { SnapshotTracker } from './snapshotTracker';
 import {
   BITMAP_SCHEME, ObjectLinkProvider, PACK_ENTRY_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PackViewProvider, REV_SCHEME,
 } from './packView';
@@ -29,7 +30,7 @@ function registerView(scheme: string, provider: vscode.TextDocumentContentProvid
   return [wrapped, vscode.workspace.registerTextDocumentContentProvider(scheme, wrapped)];
 }
 
-export function activate(context: vscode.ExtensionContext): { provider: GitTreeProvider; objectsProvider: ObjectsTreeProvider } {
+export function activate(context: vscode.ExtensionContext): { provider: GitTreeProvider; objectsProvider: ObjectsTreeProvider; tracker: SnapshotTracker } {
   applyLocale();
   const provider = new GitTreeProvider();
   const objectsProvider = new ObjectsTreeProvider();
@@ -40,6 +41,13 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     treeDataProvider: provider,
     showCollapseAll: true,
   });
+
+  // Snapshot button: colour what changes in .git after it is pressed, until it is pressed again.
+  const tracker = new SnapshotTracker();
+  const showTrackingMessage = () => {
+    view.message = tracker.message();
+  };
+  void vscode.commands.executeCommand('setContext', 'dotGitExplorer.tracking', false);
 
   // Refresh (debounced) when something under any shown .git directory changes.
   let watchers: vscode.Disposable[] = [];
@@ -53,6 +61,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
       objectsProvider.refresh();
       objectView.refreshAll(); // ref labels in open object views may have changed
       packView.refreshAll();
+      void tracker.update();
     }, 500);
   };
   const rebuildWatchers = async () => {
@@ -64,6 +73,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
       );
       w.onDidCreate(scheduleRefresh);
       w.onDidDelete(scheduleRefresh);
+      w.onDidChange(() => void tracker.update());
       watchers.push(w);
     }
   };
@@ -75,6 +85,22 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
   const stateView = new StateViewProvider();
 
   context.subscriptions.push(
+    tracker,
+    vscode.window.registerFileDecorationProvider(tracker),
+    tracker.onDidChange(showTrackingMessage),
+    tracker.onDidAddOrRemoveFiles(() => {
+      provider.refresh();
+      objectsProvider.refresh();
+    }),
+    vscode.commands.registerCommand('dotGitExplorer.startSnapshot', async () => {
+      await tracker.start(await provider.getGitDirs());
+    }),
+    vscode.commands.registerCommand('dotGitExplorer.clearSnapshot', () => tracker.clear()),
+    vscode.commands.registerCommand('dotGitExplorer.showSnapshotChanges', async () => {
+      await tracker.update();
+      const doc = await vscode.workspace.openTextDocument({ content: tracker.report(), language: 'plaintext' });
+      await vscode.window.showTextDocument(doc, { preview: true });
+    }),
     provider,
     indexView,
     ...registerView(INDEX_SCHEME, indexView),
@@ -114,6 +140,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     vscode.commands.registerCommand('dotGitExplorer.refresh', () => {
       provider.refresh();
       objectsProvider.refresh();
+      void tracker.update();
     }),
     vscode.commands.registerCommand('dotGitExplorer.revealInOS', (node: GitNode) =>
       vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(node.fullPath)),
@@ -127,6 +154,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
         provider.refresh();
         objectsProvider.refresh();
         refreshAllViews();
+        showTrackingMessage();
       }
     }),
     vscode.commands.registerCommand('dotGitExplorer.selectLanguage', async () => {
@@ -179,7 +207,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
   }
 
   // Exposed for integration tests.
-  return { provider, objectsProvider };
+  return { provider, objectsProvider, tracker };
 }
 
 export function deactivate(): void {}
