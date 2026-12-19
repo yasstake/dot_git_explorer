@@ -55,6 +55,11 @@ export async function run(): Promise<void> {
       assert.match(t, /PART 2  FILE LAYOUT/);
       assert.match(t, new RegExp(commitOid));
     }
+    if (node.relPath.endsWith('multi-pack-index')) {
+      assert.equal(it.contextValue, 'gitEntry.file.midx');
+      await vscode.commands.executeCommand(it.command!.command, ...(it.command!.arguments ?? []));
+      assert.match(vscode.window.activeTextEditor?.document.getText() ?? '', /## Chunk OOFF/);
+    }
     if (node.relPath.endsWith('.pack')) {
       // The pack node also expands to the objects stored in it; each opens its entry view.
       assert.equal(it.collapsibleState, vscode.TreeItemCollapsibleState.Collapsed);
@@ -66,5 +71,15 @@ export async function run(): Promise<void> {
       assert.match(vscode.window.activeTextEditor?.document.getText() ?? '', /PART 2  ENTRY LAYOUT/);
     }
   }
+
+  // The commit-graph opens decoded and names the commit.
+  const info = (await provider.getChildren(objects)).find((n) => n.relPath.endsWith('info'))!;
+  const graph = (await provider.getChildren(info)).find((n) => n.relPath.endsWith('commit-graph'))!;
+  const gi = provider.getTreeItem(graph);
+  assert.equal(gi.contextValue, 'gitEntry.file.commitGraph');
+  await vscode.commands.executeCommand(gi.command!.command, ...(gi.command!.arguments ?? []));
+  const gt = vscode.window.activeTextEditor?.document.getText() ?? '';
+  assert.match(gt, /## Chunk CDAT/);
+  assert.match(gt, new RegExp(commitOid));
   console.log('integration test passed');
 }

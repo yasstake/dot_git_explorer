@@ -30,6 +30,12 @@ A VS Code extension that shows the contents of your workspace's `.git` directory
   entry shows its header bits, delta base, zlib fields and decompressed data (delta
   copy/insert instructions for deltas); for deltas the object rebuilt by applying the delta
   chain is shown separately, marked as not stored in the entry.
+- Click the commit-graph (`objects/info/commit-graph`, or the split files in
+  `objects/info/commit-graphs/`) to see one row per commit (tree, parents, topological level,
+  commit time, corrected commit date), then the header, chunk table and every chunk in byte
+  order (OIDF, OIDL, CDAT, GDA2/GDO2, EDGE, BIDX/BDAT Bloom filters, BASE) and the checksum.
+- Click `objects/pack/multi-pack-index` to see one row per object (pack and offset), then the
+  header, chunk table and every chunk (PNAM, OIDF, OIDL, OOFF, LOFF, RIDX, BTMP) and the checksum.
 - Short hints next to well-known entries (`refs/heads` → local branches, etc.).
 - Works with worktrees and submodules (`.git` file containing `gitdir: ...`).
 - Multi-root workspaces: one root node per repository.

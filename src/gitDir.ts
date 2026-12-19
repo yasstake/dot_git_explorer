@@ -93,6 +93,9 @@ export function describeEntry(relPath: string): string | undefined {
     'objects': 'object database',
     'objects/pack': 'packfiles',
     'objects/info': 'object db info',
+    'objects/info/commit-graph': 'commit-graph (binary)',
+    'objects/info/commit-graphs': 'split commit-graph',
+    'objects/pack/multi-pack-index': 'multi-pack-index (binary)',
     'hooks': 'client/server hooks',
     'info': 'exclude etc.',
     'logs': 'reflogs',
@@ -118,6 +121,8 @@ export function isKnownBinary(relPath: string): boolean {
     p === 'index' ||
     /^objects\/[0-9a-f]{2}\/[0-9a-f]{38,62}$/.test(p) ||
     /^objects\/pack\/.+\.(pack|idx|rev|bitmap|mtimes)$/.test(p) ||
+    isCommitGraph(p) ||
+    isMultiPackIndex(p) ||
     /^modules\/.+\/index$/.test(p)
   );
 }
@@ -138,6 +143,18 @@ export function isPackFile(relPath: string): boolean {
 export function isPackIndex(relPath: string): boolean {
   const p = relPath.split(path.sep).join('/');
   return /^objects\/pack\/[^/]+\.idx$/.test(p);
+}
+
+/** True for commit-graph files (single file or split chain members). */
+export function isCommitGraph(relPath: string): boolean {
+  const p = relPath.split(path.sep).join('/');
+  return p === 'objects/info/commit-graph' || /^objects\/info\/commit-graphs\/graph-[0-9a-f]{40,64}\.graph$/.test(p);
+}
+
+/** True for multi-pack-index files. */
+export function isMultiPackIndex(relPath: string): boolean {
+  const p = relPath.split(path.sep).join('/');
+  return p === 'objects/pack/multi-pack-index' || /^objects\/pack\/multi-pack-index\.d\/[^/]+\.midx$/.test(p);
 }
 
 /** True for index files (the staging area) that can be shown with the decoded index view. */

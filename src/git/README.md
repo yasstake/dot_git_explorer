@@ -9,6 +9,9 @@ VS Code に依存しない純粋な Node モジュール。拡張側（ツリー
 | `looseObjectFile.ts` | loose object ファイルをオフセット付きでバイト順に分解し、全フィールドを表示するテキストに整形（拡張のビューはこれを使う）|
 | `packIndex.ts` | pack index（.idx v1/v2）のデコードと表示、oid の二分探索 |
 | `packFile.ts` | packfile のエントリヘッダ、delta 命令の解析と適用、範囲読みの `PackReader`（delta チェーン解決）、表示 |
+| `chunkFile.ts` | commit-graph と multi-pack-index が共通で使うチャンク表の解析 |
+| `commitGraph.ts` | commit-graph（単体・分割チェーン）のデコードと表示 |
+| `multiPackIndex.ts` | multi-pack-index のデコードと表示 |
 | `store.ts` | loose / pack を問わず oid から object を探して読む入口 |
 | `indexFile.ts` | `.git/index` のデコードと表示 |
 | `format.ts` | デコード結果を読み取り専用テキストに整形（バイナリ blob は hexdump）|
@@ -19,7 +22,8 @@ VS Code に依存しない純粋な Node モジュール。拡張側（ツリー
 
 ## 制限（未対応）
 
-- `.rev`、`.mtimes`、`.bitmap`、`multi-pack-index`、commit-graph の解析。
+- `.rev`、`.mtimes`、`.bitmap` の解析。
+- 増分 multi-pack-index（`multi-pack-index.d/`）は実データで未検証。
 - 2 GiB を超える pack の実データでの検証（large offset は単体ロジックのみ）。
 - loose な annotated tag の peel（packed-refs の `^` 行があるときだけ peel 先にラベルを付ける）。
 - `FETCH_HEAD` の解析。

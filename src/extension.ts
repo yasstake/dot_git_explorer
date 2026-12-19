@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { GitNode, GitTreeProvider } from './gitTreeProvider';
+import { COMMIT_GRAPH_SCHEME, GraphViewProvider, MIDX_SCHEME } from './graphView';
 import { INDEX_SCHEME, IndexViewProvider } from './indexView';
 import { OBJECT_SCHEME, ObjectViewProvider } from './objectView';
 import {
@@ -51,6 +52,8 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     objectView,
     vscode.workspace.registerTextDocumentContentProvider(OBJECT_SCHEME, objectView),
     packView,
+    vscode.workspace.registerTextDocumentContentProvider(COMMIT_GRAPH_SCHEME, new GraphViewProvider()),
+    vscode.workspace.registerTextDocumentContentProvider(MIDX_SCHEME, new GraphViewProvider()),
     vscode.workspace.registerTextDocumentContentProvider(PACK_INDEX_SCHEME, packView),
     vscode.workspace.registerTextDocumentContentProvider(PACK_SCHEME, packView),
     vscode.workspace.registerTextDocumentContentProvider(PACK_ENTRY_SCHEME, packView),
