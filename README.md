@@ -24,8 +24,7 @@ A VS Code extension that shows the contents of your workspace's `.git` directory
   CRC-32s, offsets, large offsets and both checksums.
 - Click a packfile (`objects/pack/*.pack`) to see the header, every entry in file order
   (header bytes, stored type, size, ofs-delta / ref-delta base, compressed length, object id,
-  CRC check) and the checksum. The pack node can also be expanded in the tree: its children
-  are the objects stored in it (in file order), and clicking one opens that entry.
+  CRC check) and the checksum.
 - Click an object id in any of these views to open that object, loose or packed. A packed
   entry shows its header bits, delta base, zlib fields and decompressed data (delta
   copy/insert instructions for deltas); for deltas the object rebuilt by applying the delta
@@ -45,9 +44,16 @@ A VS Code extension that shows the contents of your workspace's `.git` directory
 - Click `HEAD`, a file under `refs/`, `packed-refs` or `FETCH_HEAD` to see where each ref
   leads (`HEAD -> refs/heads/main -> <commit>`, with the commit's subject), then every stored
   line split into its fields. Ref names and object ids are links.
-- Expand those ref nodes in the tree to walk the objects: ref → commit → tree / parents →
-  sub-trees → blobs (annotated tags → their target). Clicking any object opens its decoded view,
-  whether it is loose or packed.
+- The **.git** tree shows only real files and folders. Hierarchies read from inside files are in a
+  second view, **Git objects (inside files)**: "Refs → commits → trees → blobs" (every loose and
+  packed ref; expand to walk ref → commit → tree / parents → sub-trees → blobs, annotated tags →
+  their target) and "Objects inside packfiles" (each pack → the objects stored in it, in file
+  order). Clicking any object opens its decoded view, whether it is loose or packed.
+- Links are shown as links (`→ target`) and are not expanded: a click on a symbolic link,
+  `worktrees/<name>/gitdir` / `commondir` or `objects/info/alternates` goes to the place it points
+  to (revealed in the tree when it is inside the shown `.git`, otherwise opened / shown in the OS
+  file manager). Symbolic refs such as `HEAD` show `→ refs/heads/main`; Follow Link in the context
+  menu goes to that ref's file (or `packed-refs`).
 - Click a reflog (`logs/HEAD`, `logs/refs/...`) to see the entries newest first like
   `git reflog` (`main@{0}`, `main@{1}`, ...), then every line in file order split into old
   object, new object, name, email, time, timezone and message (created / moved / deleted and

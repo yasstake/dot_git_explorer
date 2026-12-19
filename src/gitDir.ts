@@ -7,6 +7,9 @@ export interface DirEntry {
   name: string;
   fullPath: string;
   isDirectory: boolean;
+  /** A symbolic link (its target is in `linkTarget`, resolved to an absolute path). */
+  isSymlink?: boolean;
+  linkTarget?: string;
 }
 
 /**
@@ -53,14 +56,16 @@ export async function listDir(dir: string): Promise<DirEntry[]> {
   for (const d of dirents) {
     const fullPath = path.join(dir, d.name);
     let isDirectory = d.isDirectory();
+    let linkTarget: string | undefined;
     if (d.isSymbolicLink()) {
       try {
+        linkTarget = path.resolve(dir, await fs.promises.readlink(fullPath));
         isDirectory = (await fs.promises.stat(fullPath)).isDirectory();
       } catch {
         isDirectory = false; // broken link: show as file
       }
     }
-    entries.push({ name: d.name, fullPath, isDirectory });
+    entries.push({ name: d.name, fullPath, isDirectory, isSymlink: d.isSymbolicLink(), linkTarget });
   }
   entries.sort((a, b) => {
     if (a.isDirectory !== b.isDirectory) {
@@ -237,6 +242,79 @@ export async function isNestedGitDir(gitDir: string, dir: string): Promise<boole
   const ok = (p: string, wantDir: boolean) =>
     fs.promises.stat(path.join(dir, p)).then((st) => (wantDir ? st.isDirectory() : st.isFile()), () => false);
   return (await ok('HEAD', false)) && (await ok('objects', true));
+}
+
+/** A file that points somewhere else: a symbolic link, a symbolic ref, or a path stored in the file. */
+export interface FileLink {
+  kind: 'symlink' | 'symref' | 'path';
+  /** Absolute path the link leads to; undefined when it does not exist (e.g. a branch with no commit yet). */
+  target?: string;
+  /** What to show: the stored text (ref name or path). */
+  shown: string;
+}
+
+/**
+ * Where a file of the git dir points, if it is a link:
+ * symbolic links; HEAD-like files holding "ref: <name>" (to the loose ref file, else packed-refs);
+ * worktrees/<n>/gitdir and commondir; the first entry of objects/info/alternates.
+ */
+export async function fileLink(gitDir: string, fullPath: string): Promise<FileLink | undefined> {
+  const st = await fs.promises.lstat(fullPath).catch(() => undefined);
+  if (!st) {
+    return undefined;
+  }
+  const exists = (p: string) => fs.promises.access(p).then(() => true, () => false);
+  if (st.isSymbolicLink()) {
+    const shown = await fs.promises.readlink(fullPath);
+    const target = path.resolve(path.dirname(fullPath), shown);
+    return ((await exists(target)) ? { kind: 'symlink', shown, target } : { kind: 'symlink', shown });
+  }
+  if (!st.isFile() || st.size > 64 * 1024) {
+    return undefined;
+  }
+  const rel = path.relative(gitDir, fullPath).split(path.sep).join('/');
+  const p = rel.replace(/^worktrees\/[^/]+\//, '');
+  const firstLine = async () => (await fs.promises.readFile(fullPath, 'utf8')).split('\n').map((l) => l.trim())
+    .find((l) => l && !l.startsWith('#'));
+  if (isRefFile(rel) && p !== 'packed-refs' && p !== 'FETCH_HEAD') {
+    const m = /^ref: (\S+)/.exec((await firstLine()) ?? '');
+    if (!m) {
+      return undefined;
+    }
+    // A linked worktree keeps its own HEAD but shares refs/ with the main git dir.
+    const common = await fs.promises.readFile(path.join(gitDir, 'commondir'), 'utf8')
+      .then((c) => path.resolve(gitDir, c.trim()), () => gitDir);
+    for (const base of [gitDir, common]) {
+      const loose = path.join(base, ...m[1].split('/'));
+      if (await exists(loose)) {
+        return { kind: 'symref', shown: m[1], target: loose };
+      }
+    }
+    for (const base of [gitDir, common]) {
+      const packed = path.join(base, 'packed-refs');
+      if ((await exists(packed)) && (await fs.promises.readFile(packed, 'utf8')).includes(` ${m[1]}\n`)) {
+        return { kind: 'symref', shown: m[1], target: packed };
+      }
+    }
+    return { kind: 'symref', shown: m[1] };
+  }
+  if (/^worktrees\/[^/]+\/(gitdir|commondir)$/.test(rel) || ((p === 'commondir' || p === 'gitdir') && rel === p)) {
+    const line = await firstLine();
+    if (!line) {
+      return undefined;
+    }
+    const target = path.resolve(path.dirname(fullPath), line);
+    return ((await exists(target)) ? { kind: 'path', shown: line, target } : { kind: 'path', shown: line });
+  }
+  if (p === 'objects/info/alternates') {
+    const line = await firstLine();
+    if (!line) {
+      return undefined;
+    }
+    const target = path.resolve(path.dirname(fullPath), '..', line);
+    return ((await exists(target)) ? { kind: 'path', shown: line, target } : { kind: 'path', shown: line });
+  }
+  return undefined;
 }
 
 /** Object hash length for a git directory: 32 when `extensions.objectFormat = sha256`, else 20. */
