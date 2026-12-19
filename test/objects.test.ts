@@ -1,5 +1,5 @@
 // Compares our decoder with `git cat-file` on a throwaway repository.
-// Run: see src/git/README.md
+// Run: npm test
 
 import { test, before, after } from 'node:test';
 import * as assert from 'node:assert/strict';
@@ -7,9 +7,9 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
-import { readObject, readLooseObject, oidFromLoosePath, looseObjectPath, CommitObject, TreeObject, BlobObject, TagObject } from '../objects';
-import { listRefs, buildRefLabels, parsePackedRefs } from '../refs';
-import { formatObject } from '../format';
+import { readObject, readLooseObject, oidFromLoosePath, looseObjectPath, CommitObject, TreeObject, BlobObject, TagObject } from '../src/git/objects';
+import { listRefs, buildRefLabels, parsePackedRefs } from '../src/git/refs';
+import { formatObject } from '../src/git/format';
 
 let repo: string;
 let gitDir: string;

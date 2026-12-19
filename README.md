@@ -13,6 +13,12 @@ A VS Code extension that shows the contents of your workspace's `.git` directory
   of its fields (ctime/mtime, dev/ino, mode, uid/gid, size, object, flags, path) and byte
   offsets, extensions (TREE, REUC, ... ; unknown ones as a hex dump) and the checksum
   check. Versions 2, 3 and 4 are supported. Right-click → Open Raw File for the bytes.
+- Click a loose object (`objects/xx/yyyy...`) to see it decoded: a short summary (type,
+  size, hash check, refs that point at it), then the whole file in byte order — the zlib
+  header, deflate data range and adler-32 checksum, the `<type> <size>\0` header, and the
+  body: every commit/tag header line (including `gpgsig` continuation lines) and the
+  message, every tree entry (mode, name, object id), blob text line by line or a hex dump.
+  Object ids that exist as loose objects are clickable. Right-click → Open Raw File for the bytes.
 - Short hints next to well-known entries (`refs/heads` → local branches, etc.).
 - Works with worktrees and submodules (`.git` file containing `gitdir: ...`).
 - Multi-root workspaces: one root node per repository.

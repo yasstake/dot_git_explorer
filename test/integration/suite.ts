@@ -1,4 +1,5 @@
 import * as assert from 'assert';
+import * as path from 'path';
 import * as vscode from 'vscode';
 import type { GitTreeProvider } from '../../src/gitTreeProvider';
 
@@ -27,5 +28,20 @@ export async function run(): Promise<void> {
   await vscode.commands.executeCommand(item.command!.command, ...(item.command!.arguments ?? []));
   const text = vscode.window.activeTextEditor?.document.getText();
   assert.equal(text?.trim(), 'ref: refs/heads/main');
+
+  // Clicking a loose object opens the decoded view, with the commit labelled by HEAD.
+  const objects = top.find((n) => n.relPath === 'objects')!;
+  const commitOid = (await vscode.workspace.fs.readFile(
+    vscode.Uri.file(path.join(head.gitDir, 'refs', 'heads', 'main')),
+  )).toString().trim();
+  const fanout = (await provider.getChildren(objects)).find((n) => n.relPath.endsWith(commitOid.slice(0, 2)))!;
+  const objNode = (await provider.getChildren(fanout)).find((n) => n.relPath.endsWith(commitOid.slice(2)))!;
+  const objItem = provider.getTreeItem(objNode);
+  assert.equal(objItem.contextValue, 'gitEntry.file.object');
+  await vscode.commands.executeCommand(objItem.command!.command, ...(objItem.command!.arguments ?? []));
+  const objText = vscode.window.activeTextEditor?.document.getText() ?? '';
+  assert.match(objText, /PART 2  FILE LAYOUT/);
+  assert.match(objText, /type         commit/);
+  assert.match(objText, /refs here    HEAD -> main/);
   console.log('integration test passed');
 }

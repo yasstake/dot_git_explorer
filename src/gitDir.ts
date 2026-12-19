@@ -122,6 +122,12 @@ export function isKnownBinary(relPath: string): boolean {
   );
 }
 
+/** True for loose object files (objects/xx/yyyy...), SHA-1 or SHA-256. */
+export function isLooseObject(relPath: string): boolean {
+  const p = relPath.split(path.sep).join('/');
+  return /^objects\/[0-9a-f]{2}\/(?:[0-9a-f]{38}|[0-9a-f]{62})$/.test(p);
+}
+
 /** True for index files (the staging area) that can be shown with the decoded index view. */
 export function isIndexFile(relPath: string): boolean {
   const p = relPath.split(path.sep).join('/');
