@@ -3,7 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { describeEntry, isKnownBinary, listDir, resolveGitDir } from '../src/gitDir';
+import { describeEntry, isIndexFile, isKnownBinary, listDir, resolveGitDir } from '../src/gitDir';
 
 function tmp(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'dge-'));
@@ -48,4 +48,12 @@ test('describeEntry / isKnownBinary', () => {
   assert.equal(isKnownBinary('objects/ab/' + 'c'.repeat(38)), true);
   assert.equal(isKnownBinary('objects/pack/pack-1.idx'), true);
   assert.equal(isKnownBinary('HEAD'), false);
+});
+
+test('isIndexFile', () => {
+  assert.ok(isIndexFile('index'));
+  assert.ok(isIndexFile(path.join('worktrees', 'wt', 'index')));
+  assert.ok(isIndexFile('sharedindex.' + 'a'.repeat(40)));
+  assert.ok(!isIndexFile('index.lock'));
+  assert.ok(!isIndexFile(path.join('objects', 'pack', 'index')));
 });

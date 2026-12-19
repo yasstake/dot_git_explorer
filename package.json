@@ -49,6 +49,11 @@
         "command": "dotGitExplorer.copyPath",
         "title": "Copy Path",
         "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.openRaw",
+        "title": "Open Raw File",
+        "category": "Dot Git Explorer"
       }
     ],
     "menus": {
@@ -67,6 +72,10 @@
         {
           "command": "dotGitExplorer.copyPath",
           "when": "view == dotGitExplorer && viewItem =~ /^gitEntry/"
+        },
+        {
+          "command": "dotGitExplorer.openRaw",
+          "when": "view == dotGitExplorer && viewItem == gitEntry.file.index"
         }
       ],
       "commandPalette": [
@@ -76,6 +85,10 @@
         },
         {
           "command": "dotGitExplorer.copyPath",
+          "when": "false"
+        },
+        {
+          "command": "dotGitExplorer.openRaw",
           "when": "false"
         }
       ]

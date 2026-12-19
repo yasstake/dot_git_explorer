@@ -121,3 +121,24 @@ export function isKnownBinary(relPath: string): boolean {
     /^modules\/.+\/index$/.test(p)
   );
 }
+
+/** True for index files (the staging area) that can be shown with the decoded index view. */
+export function isIndexFile(relPath: string): boolean {
+  const p = relPath.split(path.sep).join('/');
+  return (
+    p === 'index' ||
+    /^sharedindex\.[0-9a-f]{40,64}$/.test(p) ||
+    /^worktrees\/[^/]+\/index$/.test(p) ||
+    /^modules\/.+\/index$/.test(p)
+  );
+}
+
+/** Object hash length for a git directory: 32 when `extensions.objectFormat = sha256`, else 20. */
+export async function hashLengthFor(gitDir: string): Promise<number> {
+  try {
+    const config = await fs.promises.readFile(path.join(gitDir, 'config'), 'utf8');
+    return /^\s*objectformat\s*=\s*sha256\s*$/im.test(config) ? 32 : 20;
+  } catch {
+    return 20;
+  }
+}
