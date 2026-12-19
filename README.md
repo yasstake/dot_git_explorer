@@ -11,6 +11,18 @@ Everything is **read-only**. The extension never writes to `.git`; the decoded v
 virtual documents, and stored contents are shown exactly as they are (the raw bytes or text
 are always one click away).
 
+## Why look inside .git?
+
+Every git command is, in the end, reading and writing files in `.git`. A commit is a small
+compressed object that names a tree and its parents; a branch is a file holding one object id;
+`git add` rewrites the `index`; `git gc` packs loose objects into a packfile. Once you can see
+these files change, git stops being a black box.
+
+Run a command in the terminal (`git commit`, `git merge`, `git rebase`, `git gc`, ...) and
+watch the tree: new objects appear, refs move, reflogs grow, the index changes. Open any file to
+see exactly what was written and why. Understanding the data git stores is the shortest way to
+understanding what each command really does.
+
 ## Highlights
 
 - **Two views in the Explorer sidebar**: `.git` (the real files and folders) and
@@ -136,6 +148,18 @@ Each view starts with one line saying what the file is for (`# What this file is
 
 すべて**読み取り専用**です。`.git` には一切書き込みません。デコード表示は仮想ドキュメントで、
 保存されている内容はそのまま表示します（右クリック →「生のファイルを開く」でいつでも元のバイト列を確認できます）。
+
+### なぜ .git の中を見るのか
+
+git のコマンドは、結局のところ `.git` の中のファイルを読み書きしているだけです。コミットは
+ツリーと親を指す小さな圧縮オブジェクト、ブランチはオブジェクト ID を 1 つ書いただけのファイル、
+`git add` は `index` を書き換え、`git gc` はルーズオブジェクトをパックファイルにまとめます。
+これらのファイルが変わる様子が見えると、git はブラックボックスではなくなります。
+
+ターミナルで `git commit`、`git merge`、`git rebase`、`git gc` などを実行して、ツリーを見てください。
+新しいオブジェクトが現れ、ref が動き、reflog が伸び、index が変わります。どのファイルも開けば、
+何がどんな意味で書かれたのかがそのまま分かります。git が保存しているデータを理解することが、
+各コマンドが本当は何をしているのかを理解するいちばんの近道です。
 
 ### 主な機能
 
