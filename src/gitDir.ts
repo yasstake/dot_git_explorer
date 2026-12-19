@@ -157,6 +157,12 @@ export function isMultiPackIndex(relPath: string): boolean {
   return p === 'objects/pack/multi-pack-index' || /^objects\/pack\/multi-pack-index\.d\/[^/]+\.midx$/.test(p);
 }
 
+/** True for reflog files (logs/HEAD, logs/refs/..., also inside linked worktrees). */
+export function isReflog(relPath: string): boolean {
+  const p = relPath.split(path.sep).join('/');
+  return /^(?:worktrees\/[^/]+\/)?logs\/.+/.test(p);
+}
+
 /** True for index files (the staging area) that can be shown with the decoded index view. */
 export function isIndexFile(relPath: string): boolean {
   const p = relPath.split(path.sep).join('/');

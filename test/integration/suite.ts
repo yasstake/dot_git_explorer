@@ -81,5 +81,14 @@ export async function run(): Promise<void> {
   const gt = vscode.window.activeTextEditor?.document.getText() ?? '';
   assert.match(gt, /## Chunk CDAT/);
   assert.match(gt, new RegExp(commitOid));
+
+  // logs/HEAD opens split into fields.
+  const logs = top.find((n) => n.relPath === 'logs')!;
+  const logHead = (await provider.getChildren(logs)).find((n) => n.relPath.endsWith('HEAD'))!;
+  const li = provider.getTreeItem(logHead);
+  assert.equal(li.contextValue, 'gitEntry.file.reflog');
+  await vscode.commands.executeCommand(li.command!.command, ...(li.command!.arguments ?? []));
+  const lt = vscode.window.activeTextEditor?.document.getText() ?? '';
+  assert.match(lt, new RegExp(`HEAD@\\{0\\}\\s+${commitOid}`));
   console.log('integration test passed');
 }

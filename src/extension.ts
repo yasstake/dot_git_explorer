@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { GitNode, GitTreeProvider } from './gitTreeProvider';
 import { COMMIT_GRAPH_SCHEME, GraphViewProvider, MIDX_SCHEME } from './graphView';
 import { INDEX_SCHEME, IndexViewProvider } from './indexView';
+import { REFLOG_SCHEME, ReflogViewProvider } from './reflogView';
 import { OBJECT_SCHEME, ObjectViewProvider } from './objectView';
 import {
   ObjectLinkProvider, PACK_ENTRY_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PackViewProvider,
@@ -44,6 +45,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
   void rebuildWatchers();
 
   const indexView = new IndexViewProvider();
+  const reflogView = new ReflogViewProvider();
 
   context.subscriptions.push(
     provider,
@@ -52,6 +54,8 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     objectView,
     vscode.workspace.registerTextDocumentContentProvider(OBJECT_SCHEME, objectView),
     packView,
+    reflogView,
+    vscode.workspace.registerTextDocumentContentProvider(REFLOG_SCHEME, reflogView),
     vscode.workspace.registerTextDocumentContentProvider(COMMIT_GRAPH_SCHEME, new GraphViewProvider()),
     vscode.workspace.registerTextDocumentContentProvider(MIDX_SCHEME, new GraphViewProvider()),
     vscode.workspace.registerTextDocumentContentProvider(PACK_INDEX_SCHEME, packView),

@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
 import {
-  describeEntry, hashLengthFor, isCommitGraph, isIndexFile, isKnownBinary, isLooseObject, isMultiPackIndex, isPackFile, isPackIndex, listDir,
+  describeEntry, hashLengthFor, isCommitGraph, isIndexFile, isKnownBinary, isLooseObject, isMultiPackIndex, isPackFile, isPackIndex, isReflog, listDir,
   resolveGitDir,
 } from './gitDir';
 import { PackReader } from './git/packFile';
@@ -9,6 +9,7 @@ import { GraphViewProvider } from './graphView';
 import { IndexViewProvider } from './indexView';
 import { ObjectViewProvider } from './objectView';
 import { PackViewProvider } from './packView';
+import { ReflogViewProvider } from './reflogView';
 
 /** One object stored inside a .pack file, shown as a child of the pack node. */
 export interface PackEntryInfo {
@@ -134,6 +135,15 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
         };
         item.iconPath = new vscode.ThemeIcon(isGraph ? 'git-merge' : 'library');
         item.contextValue = isGraph ? 'gitEntry.file.commitGraph' : 'gitEntry.file.midx';
+      } else if (isReflog(node.relPath)) {
+        // Text, but shown split into fields with clickable object ids; Open Raw File shows the text itself.
+        item.command = {
+          command: 'vscode.open',
+          title: 'Open Decoded Reflog',
+          arguments: [ReflogViewProvider.uriFor(node.fullPath, node.gitDir), { preview: true }],
+        };
+        item.iconPath = new vscode.ThemeIcon('history');
+        item.contextValue = 'gitEntry.file.reflog';
       } else if (isKnownBinary(node.relPath)) {
         // Let VS Code pick a suitable editor (it offers "open anyway" / hex editor for binaries).
         item.command = { command: 'vscode.open', title: 'Open', arguments: [uri] };
