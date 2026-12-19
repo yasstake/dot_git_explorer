@@ -4,6 +4,7 @@
 //
 // Format reference: https://git-scm.com/docs/gitformat-pack
 
+import { T } from './i18n';
 import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -271,8 +272,8 @@ export function parsePack(buf: Buffer, idx?: PackIndex, hashLength = 20): PackLa
   const entries: PackEntrySummary[] = [];
   const usedIndex = !!idx && idx.packChecksum === checksum && idx.objectCount === objectCount;
   if (idx && !usedIndex) {
-    warnings.push('the .idx next to this pack does not match it (different checksum or object count); ' +
-      'entry boundaries were found by decompressing each entry instead');
+    warnings.push(T`the .idx next to this pack does not match it (different checksum or object count); ` +
+      T`entry boundaries were found by decompressing each entry instead`);
   }
   if (usedIndex) {
     const order = idx!.packOffsets.map((off, i) => ({ off, i })).sort((a, b) => a.off - b.off);
@@ -287,7 +288,7 @@ export function parsePack(buf: Buffer, idx?: PackIndex, hashLength = 20): PackLa
       entries.push(e);
     });
     if (order.length && order[0].off !== 12) {
-      warnings.push(`the first entry starts at offset ${order[0].off}, not 12`);
+      warnings.push(T`the first entry starts at offset ${order[0].off}, not 12`);
     }
   } else {
     let pos = 12;
@@ -297,18 +298,18 @@ export function parsePack(buf: Buffer, idx?: PackIndex, hashLength = 20): PackLa
       try {
         end = h.dataOffset + inflatedLength(buf, h.dataOffset);
       } catch (err) {
-        warnings.push(`entry at offset ${pos}: ${err instanceof Error ? err.message : String(err)}; stopped here`);
+        warnings.push(T`entry at offset ${pos}: ${err instanceof Error ? err.message : String(err)}; stopped here`);
         break;
       }
       entries.push({ ...h, end });
       pos = end;
     }
     if (entries.length && entries[entries.length - 1].end !== checksumOffset) {
-      warnings.push(`${checksumOffset - entries[entries.length - 1].end} byte(s) between the last entry and the checksum`);
+      warnings.push(T`${checksumOffset - entries[entries.length - 1].end} byte(s) between the last entry and the checksum`);
     }
   }
   if (entries.length !== objectCount) {
-    warnings.push(`header says ${objectCount} objects, found ${entries.length}`);
+    warnings.push(T`header says ${objectCount} objects, found ${entries.length}`);
   }
   return {
     fileSize: buf.length, signature, version, objectCount, hashLength, entries,
@@ -516,22 +517,22 @@ export function formatPack(p: PackLayout, opts: FormatPackOptions = {}): string 
   const at = (off: number) => `@${hex(off, 8)}`;
   const byOffset = new Map(p.entries.map((e) => [e.offset, e]));
 
-  L.push('# Git packfile (.pack) — decoded view');
-  L.push('# This view has two parts:');
-  L.push('#   PART 1  SUMMARY      counts made by this viewer (not stored in the file this way)');
-  L.push('#   PART 2  FILE LAYOUT  every byte region of the file, in file order');
-  L.push('# Each entry\'s compressed data is not expanded here: click its object id to open the entry.');
+  L.push(T`# Git packfile (.pack) — decoded view`);
+  L.push(T`# This view has two parts:`);
+  L.push(T`#   PART 1  SUMMARY      counts made by this viewer (not stored in the file this way)`);
+  L.push(T`#   PART 2  FILE LAYOUT  every byte region of the file, in file order`);
+  L.push(T`# Each entry's compressed data is not expanded here: click its object id to open the entry.`);
   L.push('');
 
   L.push(rule);
-  L.push('PART 1  SUMMARY  (made by this viewer)');
+  L.push(T`PART 1  SUMMARY  (made by this viewer)`);
   L.push(rule);
-  L.push(`version ${p.version}, ${p.objectCount} objects, ${p.fileSize} bytes, checksum ${p.checksumOk ? 'OK' : 'NOT OK'}`);
+  L.push(T`version ${p.version}, ${p.objectCount} objects, ${p.fileSize} bytes, checksum ${p.checksumOk ? T`OK` : T`NOT OK`}`);
   const counts = new Map<string, number>();
   for (const e of p.entries) {
     counts.set(e.typeName, (counts.get(e.typeName) ?? 0) + 1);
   }
-  L.push('#   stored as        entries');
+  L.push(T`#   stored as        entries`);
   for (const t of ['commit', 'tree', 'blob', 'tag', 'ofs-delta', 'ref-delta']) {
     if (counts.has(t)) {
       L.push(`    ${t.padEnd(16)} ${counts.get(t)}`);
@@ -542,30 +543,30 @@ export function formatPack(p: PackLayout, opts: FormatPackOptions = {}): string 
     L.push(`    ${t.padEnd(16)} ${c}`);
   }
   const crcBad = p.entries.filter((e) => e.crcStored !== undefined && e.crcStored !== e.crcComputed).length;
-  L.push(`entry boundaries   ${p.usedIndex ? 'from the matching .idx' : 'found by decompressing each entry (no matching .idx)'}`);
+  L.push(T`entry boundaries   ${p.usedIndex ? T`from the matching .idx` : T`found by decompressing each entry (no matching .idx)`}`);
   if (p.usedIndex) {
-    L.push(`crc32 checks       ${crcBad === 0 ? 'all OK' : `${crcBad} MISMATCH(ES)`} (against the .idx)`);
+    L.push(T`crc32 checks       ${crcBad === 0 ? T`all OK` : T`${crcBad} MISMATCH(ES)`} (against the .idx)`);
   }
   for (const w of p.warnings) {
-    L.push(`WARNING            ${w}`);
+    L.push(T`WARNING            ${w}`);
   }
   L.push('');
   L.push('');
 
   L.push(rule);
-  L.push('PART 2  FILE LAYOUT  (everything stored in the file, in byte order)');
-  L.push('#   @0x... = byte offset from the start of the file');
-  L.push('#   text in (parentheses) is an interpretation; everything else is the stored value');
+  L.push(T`PART 2  FILE LAYOUT  (everything stored in the file, in byte order)`);
+  L.push(T`#   @0x... = byte offset from the start of the file`);
+  L.push(T`#   text in (parentheses) is an interpretation; everything else is the stored value`);
   L.push(rule);
   L.push('');
-  L.push(`## 1. Header  ${at(0)}, 12 bytes`);
-  L.push(`signature    ${p.signature}`);
-  L.push(`version      ${p.version}`);
-  L.push(`objects      ${p.objectCount}`);
+  L.push(T`## 1. Header  ${at(0)}, 12 bytes`);
+  L.push(T`signature    ${p.signature}`);
+  L.push(T`version      ${p.version}`);
+  L.push(T`objects      ${p.objectCount}`);
   L.push('');
-  L.push(`## 2. Entries (${p.entries.length})  ${at(12)}`);
-  L.push('#   each entry: <type+size bytes> [<ofs-delta distance bytes> | <ref-delta base id>] <zlib stream>');
-  L.push('#   columns: offset  header bytes  stored type  size  base  zlib bytes  object id (from .idx)  crc');
+  L.push(T`## 2. Entries (${p.entries.length})  ${at(12)}`);
+  L.push(T`#   each entry: <type+size bytes> [<ofs-delta distance bytes> | <ref-delta base id>] <zlib stream>`);
+  L.push(T`#   columns: offset  header bytes  stored type  size  base  zlib bytes  object id (from .idx)  crc`);
   L.push('');
   p.entries.slice(0, max).forEach((e) => {
     const hdr = [...e.sizeBytes, ...(e.ofsBytes ?? [])].map((b) => b.toString(16).padStart(2, '0')).join(' ');
@@ -577,17 +578,17 @@ export function formatPack(p: PackLayout, opts: FormatPackOptions = {}): string 
       base = `  base ${e.baseOid}`;
     }
     const crc = e.crcStored === undefined ? '' : e.crcStored === e.crcComputed ? '  crc OK' : '  crc MISMATCH';
-    L.push(`${at(e.offset)}  [${hdr}]  ${e.typeName.padEnd(9)} size ${e.size}${base}  ` +
-      `zlib ${e.end - e.dataOffset} bytes${e.oid ? `  ${e.oid}` : ''}${crc}`);
+    L.push(T`${at(e.offset)}  [${hdr}]  ${e.typeName.padEnd(9)} size ${e.size}${base}  ` +
+      T`zlib ${e.end - e.dataOffset} bytes${e.oid ? `  ${e.oid}` : ''}${crc}`);
   });
   if (p.entries.length > max) {
-    L.push(`... (${p.entries.length - max} more entries not shown; this view prints at most ${max})`);
+    L.push(T`... (${p.entries.length - max} more entries not shown; this view prints at most ${max})`);
   }
   L.push('');
-  L.push(`## 3. Checksum  ${at(p.checksumOffset)}, ${p.hashLength} bytes`);
-  L.push(`stored       ${p.checksum}`);
-  L.push(`computed     ${p.computedChecksum}  (${p.hashLength === 32 ? 'SHA-256' : 'SHA-1'} of all preceding bytes)`);
-  L.push(`result       ${p.checksumOk ? 'OK' : 'MISMATCH'}`);
+  L.push(T`## 3. Checksum  ${at(p.checksumOffset)}, ${p.hashLength} bytes`);
+  L.push(T`stored       ${p.checksum}`);
+  L.push(T`computed     ${p.computedChecksum}  (${p.hashLength === 32 ? T`SHA-256` : T`SHA-1`} of all preceding bytes)`);
+  L.push(T`result       ${p.checksumOk ? T`OK` : T`MISMATCH`}`);
   L.push('');
   return L.join('\n');
 }
@@ -614,91 +615,91 @@ export function formatPackEntry(e: RawEntry, resolved: ResolvedObject | undefine
   const crc = crc32(e.bytes);
   const adlerOk = e.zlib.adlerStored === e.zlib.adlerComputed;
 
-  L.push(`# Git packed object — entry at ${at(h.offset)} in ${opts.packName ?? 'the pack'}`);
-  L.push('# This view has ' + (isDelta ? 'three' : 'two') + ' parts:');
-  L.push('#   PART 1  SUMMARY       a short table made by this viewer');
-  L.push('#   PART 2  ENTRY LAYOUT  every byte of this entry in the .pack, in file order');
+  L.push(T`# Git packed object — entry at ${at(h.offset)} in ${opts.packName ?? T`the pack`}`);
+  L.push(T`# This view has ` + (isDelta ? T`three` : T`two`) + T` parts:`);
+  L.push(T`#   PART 1  SUMMARY       a short table made by this viewer`);
+  L.push(T`#   PART 2  ENTRY LAYOUT  every byte of this entry in the .pack, in file order`);
   if (isDelta) {
-    L.push('#   PART 3  RESOLVED      the object rebuilt by this viewer by applying the delta chain');
-    L.push('#                         (NOT stored in this entry; shown for reading only)');
+    L.push(T`#   PART 3  RESOLVED      the object rebuilt by this viewer by applying the delta chain`);
+    L.push(T`#                         (NOT stored in this entry; shown for reading only)`);
   }
   L.push('');
 
   L.push(rule);
-  L.push('PART 1  SUMMARY  (made by this viewer)');
+  L.push(T`PART 1  SUMMARY  (made by this viewer)`);
   L.push(rule);
-  L.push(`object       ${e.oid ?? '(not in the .idx)'}`);
-  L.push(`stored as    ${h.typeName}${isDelta ? ' (only the differences from a base object are stored)' : ''}`);
+  L.push(T`object       ${e.oid ?? T`(not in the .idx)`}`);
+  L.push(T`stored as    ${h.typeName}${isDelta ? T` (only the differences from a base object are stored)` : ''}`);
   if (resolved) {
-    L.push(`object type  ${resolved.type}`);
-    L.push(`object size  ${resolved.content.length} bytes`);
+    L.push(T`object type  ${resolved.type}`);
+    L.push(T`object size  ${resolved.content.length} bytes`);
   }
-  L.push(`in pack      ${e.end - h.offset} bytes at ${at(h.offset)}`);
+  L.push(T`in pack      ${e.end - h.offset} bytes at ${at(h.offset)}`);
   if (resolved && isDelta) {
-    L.push(`delta chain  ${resolved.chain.length - 1} step(s):`);
+    L.push(T`delta chain  ${resolved.chain.length - 1} step(s):`);
     resolved.chain.forEach((c, i) =>
-      L.push(`             ${i === 0 ? 'this ' : '  -> '}${at(c.offset)}  ${c.typeName.padEnd(9)} ${c.oid ?? ''}`));
+      L.push(`             ${i === 0 ? T`this ` : '  -> '}${at(c.offset)}  ${c.typeName.padEnd(9)} ${c.oid ?? ''}`));
   }
   if (resolveError) {
-    L.push(`ERROR        could not rebuild the object: ${resolveError}`);
+    L.push(T`ERROR        could not rebuild the object: ${resolveError}`);
   }
   if (computedOid && e.oid) {
-    L.push(`object id    ${computedOid === e.oid ? 'OK — hash of the rebuilt object equals the id in the .idx' : `MISMATCH — rebuilt object hashes to ${computedOid}`}`);
+    L.push(T`object id    ${computedOid === e.oid ? T`OK — hash of the rebuilt object equals the id in the .idx` : T`MISMATCH — rebuilt object hashes to ${computedOid}`}`);
   }
-  L.push(`checks       zlib header ${e.zlib.headerCheckOk ? 'OK' : 'BAD'}, adler-32 ${adlerOk ? 'OK' : 'MISMATCH'}, ` +
-    `size ${e.data.length === h.size ? 'OK' : 'MISMATCH'}` +
-    (e.crcStored === undefined ? '' : `, crc32 ${e.crcStored === crc ? 'OK' : 'MISMATCH'}`));
+  L.push(T`checks       zlib header ${e.zlib.headerCheckOk ? T`OK` : T`BAD`}, adler-32 ${adlerOk ? T`OK` : T`MISMATCH`}, ` +
+    T`size ${e.data.length === h.size ? T`OK` : T`MISMATCH`}` +
+    (e.crcStored === undefined ? '' : T`, crc32 ${e.crcStored === crc ? T`OK` : T`MISMATCH`}`));
   const labels = e.oid ? opts.labels?.get(e.oid) : undefined;
-  L.push(`refs here    ${labels && labels.length ? labels.join(', ') : '(none)'}`);
+  L.push(T`refs here    ${labels && labels.length ? labels.join(', ') : T`(none)`}`);
   L.push('');
   L.push('');
 
   L.push(rule);
-  L.push('PART 2  ENTRY LAYOUT  (everything stored in this entry, in byte order)');
-  L.push('#   @0x...  = byte offset in the .pack file');
-  L.push('#   @d0x... = byte offset in the decompressed data of this entry');
-  L.push('#   text in (parentheses) is an interpretation; everything else is the stored value');
+  L.push(T`PART 2  ENTRY LAYOUT  (everything stored in this entry, in byte order)`);
+  L.push(T`#   @0x...  = byte offset in the .pack file`);
+  L.push(T`#   @d0x... = byte offset in the decompressed data of this entry`);
+  L.push(T`#   text in (parentheses) is an interpretation; everything else is the stored value`);
   L.push(rule);
   L.push('');
-  L.push(`## 1. Entry header  ${at(h.offset)}, ${h.dataOffset - h.offset} bytes`);
-  L.push(`#   first byte: bit 7 = more bytes follow, bits 6-4 = type, bits 3-0 = size bits 0-3;`);
-  L.push(`#   next bytes: bit 7 = more bytes follow, bits 6-0 = the next 7 size bits`);
+  L.push(T`## 1. Entry header  ${at(h.offset)}, ${h.dataOffset - h.offset} bytes`);
+  L.push(T`#   first byte: bit 7 = more bytes follow, bits 6-4 = type, bits 3-0 = size bits 0-3;`);
+  L.push(T`#   next bytes: bit 7 = more bytes follow, bits 6-0 = the next 7 size bits`);
   [...h.sizeBytes].forEach((b, i) => {
     const bits = b.toString(2).padStart(8, '0');
     const note = i === 0
-      ? `more=${b >> 7}, type=${(b >> 4) & 7} (${h.typeName}), size bits=${b & 0x0f}`
-      : `more=${b >> 7}, size bits=${b & 0x7f}`;
+      ? T`more=${b >> 7}, type=${(b >> 4) & 7} (${h.typeName}), size bits=${b & 0x0f}`
+      : T`more=${b >> 7}, size bits=${b & 0x7f}`;
     L.push(`${at(h.offset + i)}  ${hex(b, 2)}  ${bits}  (${note})`);
   });
-  L.push(`(type ${h.typeCode} = ${h.typeName}, size ${h.size} = length of the decompressed data below)`);
+  L.push(T`(type ${h.typeCode} = ${h.typeName}, size ${h.size} = length of the decompressed data below)`);
   if (h.ofsBytes) {
     const start = h.offset + h.sizeBytes.length;
     L.push('');
-    L.push(`### ofs-delta base distance  ${at(start)}, ${h.ofsBytes.length} bytes`);
-    L.push(`bytes        ${[...h.ofsBytes].map((b) => b.toString(16).padStart(2, '0')).join(' ')}`);
-    L.push(`distance     ${h.ofsDistance}  (base entry = ${h.offset} - ${h.ofsDistance} = ${at(h.baseOffset!)}` +
-      `${opts.baseOid ? `, object ${opts.baseOid}` : ''})`);
+    L.push(T`### ofs-delta base distance  ${at(start)}, ${h.ofsBytes.length} bytes`);
+    L.push(T`bytes        ${[...h.ofsBytes].map((b) => b.toString(16).padStart(2, '0')).join(' ')}`);
+    L.push(T`distance     ${h.ofsDistance}  (base entry = ${h.offset} - ${h.ofsDistance} = ${at(h.baseOffset!)}` +
+      `${opts.baseOid ? T`, object ${opts.baseOid}` : ''})`);
   }
   if (h.baseOid) {
     L.push('');
-    L.push(`### ref-delta base object  ${at(h.offset + h.sizeBytes.length)}, ${hashLength} bytes`);
-    L.push(`base         ${h.baseOid}`);
+    L.push(T`### ref-delta base object  ${at(h.offset + h.sizeBytes.length)}, ${hashLength} bytes`);
+    L.push(T`base         ${h.baseOid}`);
   }
   L.push('');
-  L.push(`## 2. zlib stream  ${at(e.zlib.offset)}, ${e.zlib.length} bytes`);
+  L.push(T`## 2. zlib stream  ${at(e.zlib.offset)}, ${e.zlib.length} bytes`);
   L.push('');
   L.push(...formatZlibLines(e.zlib, '2', 'section 3'));
   if (e.end > e.zlib.offset + e.zlib.length) {
     const extra = e.bytes.subarray(e.zlib.offset + e.zlib.length - h.offset);
-    L.push(`### 2.4 bytes after the zlib stream  ${at(e.zlib.offset + e.zlib.length)}, ${extra.length} bytes`);
-    L.push('(not part of the entry; git normally writes none)');
+    L.push(T`### 2.4 bytes after the zlib stream  ${at(e.zlib.offset + e.zlib.length)}, ${extra.length} bytes`);
+    L.push(T`(not part of the entry; git normally writes none)`);
     L.push(...hexdumpLines(extra, e.zlib.offset + e.zlib.length, '    '));
     L.push('');
   }
 
-  L.push(`## 3. Decompressed data  @d${hex(0, 6)}, ${e.data.length} bytes`);
+  L.push(T`## 3. Decompressed data  @d${hex(0, 6)}, ${e.data.length} bytes`);
   if (!isDelta) {
-    L.push('#   packed objects have no "<type> <size>\\0" prefix: type and size are in the entry header');
+    L.push(T`#   packed objects have no "<type> <size>\\0" prefix: type and size are in the entry header`);
     L.push('');
     L.push(...formatBodyLines(h.typeName, e.data, 0, parseObjectBody(h.typeName, e.data, 0, hashLength), max, hashLength * 2));
   } else {
@@ -709,10 +710,10 @@ export function formatPackEntry(e: RawEntry, resolved: ResolvedObject | undefine
   if (isDelta && resolved) {
     L.push('');
     L.push(rule);
-    L.push('PART 3  RESOLVED OBJECT  (rebuilt by this viewer — NOT stored in this entry)');
-    L.push(`#   ${resolved.type}, ${resolved.content.length} bytes, made by applying ${resolved.chain.length - 1} delta(s) to ` +
-      `the ${resolved.type} at ${at(resolved.chain[resolved.chain.length - 1].offset)}`);
-    L.push('#   @d0x... here = byte offset in the rebuilt object');
+    L.push(T`PART 3  RESOLVED OBJECT  (rebuilt by this viewer — NOT stored in this entry)`);
+    L.push(T`#   ${resolved.type}, ${resolved.content.length} bytes, made by applying ${resolved.chain.length - 1} delta(s) to ` +
+      T`the ${resolved.type} at ${at(resolved.chain[resolved.chain.length - 1].offset)}`);
+    L.push(T`#   @d0x... here = byte offset in the rebuilt object`);
     L.push(rule);
     L.push('');
     L.push(...formatBodyLines(resolved.type, resolved.content, 0,
@@ -728,16 +729,16 @@ function formatDeltaLines(delta: Buffer, max: number): string[] {
   try {
     d = parseDelta(delta);
   } catch (err) {
-    L.push(`(could not decode the delta: ${err instanceof Error ? err.message : String(err)})`);
+    L.push(T`(could not decode the delta: ${err instanceof Error ? err.message : String(err)})`);
     L.push(...hexdumpLines(delta, 0, '    ', max));
     return L;
   }
-  L.push('#   delta = <base size> <result size> then instructions:');
-  L.push('#     copy   (opcode bit 7 = 1): copy <size> bytes from <offset> in the base object');
-  L.push('#     insert (opcode 1-127)    : append the next <opcode> bytes as they are');
+  L.push(T`#   delta = <base size> <result size> then instructions:`);
+  L.push(T`#     copy   (opcode bit 7 = 1): copy <size> bytes from <offset> in the base object`);
+  L.push(T`#     insert (opcode 1-127)    : append the next <opcode> bytes as they are`);
   L.push('');
-  L.push(`@d${hex(0, 6)}  base size    ${d.baseSize}  (${d.baseSizeBytes} byte varint)`);
-  L.push(`@d${hex(d.baseSizeBytes, 6)}  result size  ${d.resultSize}  (${d.resultSizeBytes} byte varint)`);
+  L.push(T`@d${hex(0, 6)}  base size    ${d.baseSize}  (${d.baseSizeBytes} byte varint)`);
+  L.push(T`@d${hex(d.baseSizeBytes, 6)}  result size  ${d.resultSize}  (${d.resultSizeBytes} byte varint)`);
   L.push('');
   let out = 0;
   let shownBytes = 0;
@@ -746,12 +747,12 @@ function formatDeltaLines(delta: Buffer, max: number): string[] {
     const opBytes = [...delta.subarray(ins.offset, ins.offset + (ins.kind === 'insert' ? 1 : ins.length))]
       .map((b) => b.toString(16).padStart(2, '0')).join(' ');
     if (ins.kind === 'copy') {
-      L.push(`${at}  copy    [${opBytes}]  base offset ${ins.copyOffset}, size ${ins.copySize}   (result bytes ${out}..${out + ins.copySize! - 1})`);
+      L.push(T`${at}  copy    [${opBytes}]  base offset ${ins.copyOffset}, size ${ins.copySize}   (result bytes ${out}..${out + ins.copySize! - 1})`);
       out += ins.copySize!;
     } else if (ins.kind === 'insert') {
       const text = ins.data!.toString('latin1');
       const printable = /^[\x20-\x7e\t\n]*$/.test(text);
-      L.push(`${at}  insert  [${opBytes}]  ${ins.data!.length} bytes   (result bytes ${out}..${out + ins.data!.length - 1})`);
+      L.push(T`${at}  insert  [${opBytes}]  ${ins.data!.length} bytes   (result bytes ${out}..${out + ins.data!.length - 1})`);
       if (shownBytes < max) {
         if (printable) {
           for (const line of ins.data!.toString('utf8').split('\n').slice(0, 200)) {
@@ -764,7 +765,7 @@ function formatDeltaLines(delta: Buffer, max: number): string[] {
       }
       out += ins.data!.length;
     } else {
-      L.push(`${at}  reserved opcode 0x00 (invalid)`);
+      L.push(T`${at}  reserved opcode 0x00 (invalid)`);
     }
   }
   return L;

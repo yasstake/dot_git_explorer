@@ -3,6 +3,7 @@
 //
 // Format reference: https://git-scm.com/docs/bitmap-format
 
+import { T } from './i18n';
 import { createHash } from 'crypto';
 import { bitCount, Ewah, parseEwah, setBits, xorBits } from './ewah';
 import { hex, hexdumpLines } from './looseObjectFile';
@@ -77,7 +78,7 @@ export function parseBitmap(buf: Buffer, hashLength = 20, objectCount?: number):
   const entryCount = buf.readUInt32BE(8);
   const warnings: string[] = [];
   if (version !== 1) {
-    warnings.push(`unknown bitmap version ${version}`);
+    warnings.push(T`unknown bitmap version ${version}`);
   }
   let pos = 12 + hashLength;
   const typeBitmaps: Ewah[] = [];
@@ -106,7 +107,7 @@ export function parseBitmap(buf: Buffer, hashLength = 20, objectCount?: number):
   if (options & 0x4) {
     const n = objectCount ?? (options & 0x20 ? undefined : (checksumOffset - entriesEnd - lookupBytes) / 4);
     if (n === undefined || !Number.isInteger(n) || n < 0) {
-      warnings.push('cannot place the hash cache (object count unknown); it is shown with the unknown bytes');
+      warnings.push(T`cannot place the hash cache (object count unknown); it is shown with the unknown bytes`);
     } else {
       hashCacheOffset = checksumOffset - n * 4;
       hashCache = [];
@@ -128,11 +129,11 @@ export function parseBitmap(buf: Buffer, hashLength = 20, objectCount?: number):
     tail = lookupOffset;
     const entryOffsets = new Set(entries.map((e) => e.offset));
     if (lookupTable.some((r) => !entryOffsets.has(r.entryOffset))) {
-      warnings.push('lookup table points at offsets where no entry starts');
+      warnings.push(T`lookup table points at offsets where no entry starts`);
     }
   }
   if (tail < entriesEnd) {
-    warnings.push('optional sections overlap the entries');
+    warnings.push(T`optional sections overlap the entries`);
   }
   const checksum = buf.toString('hex', checksumOffset);
   const computedChecksum = createHash(hashLength === 32 ? 'sha256' : 'sha1').update(buf.subarray(0, checksumOffset)).digest('hex');
@@ -177,14 +178,14 @@ const TYPE_NAMES = ['commits', 'trees', 'blobs', 'tags'];
 
 function ewahLines(e: Ewah, prefix: string, maxRuns: number): string[] {
   const L: string[] = [];
-  L.push(`${prefix}bit size ${e.bitSize}, ${e.wordCount} word(s), last RLW at word ${e.rlwPosition}, ${bitCount(e.bits)} bit(s) set`);
+  L.push(T`${prefix}bit size ${e.bitSize}, ${e.wordCount} word(s), last RLW at word ${e.rlwPosition}, ${bitCount(e.bits)} bit(s) set`);
   const wordAt = (w: number) => `@${hex(e.offset + 8 + w * 8, 8)}`;
   e.runs.slice(0, maxRuns).forEach((r) => {
-    L.push(`${prefix}${wordAt(r.wordIndex)}  RLW  running bit ${r.runningBit} × ${r.runLength} word(s), then ${r.literalCount} literal word(s)`);
-    r.literals.forEach((lit, k) => L.push(`${prefix}${wordAt(r.wordIndex + 1 + k)}  literal ${lit.toString(16).padStart(16, '0')}`));
+    L.push(T`${prefix}${wordAt(r.wordIndex)}  RLW  running bit ${r.runningBit} × ${r.runLength} word(s), then ${r.literalCount} literal word(s)`);
+    r.literals.forEach((lit, k) => L.push(T`${prefix}${wordAt(r.wordIndex + 1 + k)}  literal ${lit.toString(16).padStart(16, '0')}`));
   });
   if (e.runs.length > maxRuns) {
-    L.push(`${prefix}... (${e.runs.length - maxRuns} more run(s) not shown)`);
+    L.push(T`${prefix}... (${e.runs.length - maxRuns} more run(s) not shown)`);
   }
   return L;
 }
@@ -199,101 +200,101 @@ export function formatBitmap(b: BitmapFile, opts: FormatBitmapOptions = {}): str
   const nameOf = (pos: number) => opts.oids?.[pos] ?? `position ${pos}`;
   const resolved = b.entries.map((_, i) => resolveEntry(b, i));
 
-  L.push('# Git reachability bitmap (.bitmap) — decoded view');
-  L.push('# This view has three parts:');
-  L.push('#   PART 1  SUMMARY      counts and one row per bitmapped commit (made by this viewer)');
-  L.push('#   PART 2  FILE LAYOUT  every byte region of the file, in file order (EWAH words as stored)');
-  L.push('#   PART 3  REACHABLE    objects reachable from each commit, computed by this viewer by decoding');
-  L.push('#                        the bitmaps and undoing their XOR chains (NOT stored in this form)');
-  L.push('# Bit k in every bitmap = the k-th object of the pack in pack (offset) order.');
+  L.push(T`# Git reachability bitmap (.bitmap) — decoded view`);
+  L.push(T`# This view has three parts:`);
+  L.push(T`#   PART 1  SUMMARY      counts and one row per bitmapped commit (made by this viewer)`);
+  L.push(T`#   PART 2  FILE LAYOUT  every byte region of the file, in file order (EWAH words as stored)`);
+  L.push(T`#   PART 3  REACHABLE    objects reachable from each commit, computed by this viewer by decoding`);
+  L.push(T`#                        the bitmaps and undoing their XOR chains (NOT stored in this form)`);
+  L.push(T`# Bit k in every bitmap = the k-th object of the pack in pack (offset) order.`);
   L.push('');
 
   L.push(rule);
-  L.push('PART 1  SUMMARY  (made by this viewer)');
+  L.push(T`PART 1  SUMMARY  (made by this viewer)`);
   L.push(rule);
-  L.push(`version ${b.version}, options [${flagNames.join(', ')}], ${b.entryCount} bitmapped commit(s), checksum ${b.checksumOk ? 'OK' : 'NOT OK'}`);
-  L.push(`objects by type: ${b.typeBitmaps.map((t, i) => `${TYPE_NAMES[i]} ${bitCount(t.bits)}`).join(', ')}`);
+  L.push(T`version ${b.version}, options [${flagNames.join(', ')}], ${b.entryCount} bitmapped commit(s), checksum ${b.checksumOk ? T`OK` : T`NOT OK`}`);
+  L.push(T`objects by type: ${b.typeBitmaps.map((t, i) => `${TYPE_NAMES[i]} ${bitCount(t.bits)}`).join(', ')}`);
   if (!opts.oids) {
-    L.push('(the matching .idx / multi-pack-index was not found, so positions are not named)');
+    L.push(T`(the matching .idx / multi-pack-index was not found, so positions are not named)`);
   }
   for (const w of b.warnings) {
-    L.push(`WARNING      ${w}`);
+    L.push(T`WARNING      ${w}`);
   }
   L.push('');
-  L.push('#   [n]  commit  (reachable objects, stored as XOR with entry n-k)');
+  L.push(T`#   [n]  commit  (reachable objects, stored as XOR with entry n-k)`);
   b.entries.slice(0, max).forEach((e, i) => {
-    L.push(`${`[${i}]`.padStart(7)}  ${nameOf(e.objectPos)}  (${bitCount(resolved[i])} objects${e.xorOffset ? `, XOR with [${i - e.xorOffset}]` : ''})`);
+    L.push(T`${`[${i}]`.padStart(7)}  ${nameOf(e.objectPos)}  (${bitCount(resolved[i])} objects${e.xorOffset ? T`, XOR with [${i - e.xorOffset}]` : ''})`);
   });
   L.push('');
   L.push('');
 
   L.push(rule);
-  L.push('PART 2  FILE LAYOUT  (everything stored in the file, in byte order)');
-  L.push('#   @0x... = byte offset from the start of the file');
-  L.push('#   EWAH bitmap = <bit size: 4> <word count: 4> <64-bit words> <last RLW position: 4>');
-  L.push('#   RLW (run-length word) = running bit, run length in words, number of literal words after it');
+  L.push(T`PART 2  FILE LAYOUT  (everything stored in the file, in byte order)`);
+  L.push(T`#   @0x... = byte offset from the start of the file`);
+  L.push(T`#   EWAH bitmap = <bit size: 4> <word count: 4> <64-bit words> <last RLW position: 4>`);
+  L.push(T`#   RLW (run-length word) = running bit, run length in words, number of literal words after it`);
   L.push(rule);
   L.push('');
-  L.push(`## Header  ${at(0)}, ${12 + b.hashLength} bytes`);
-  L.push(`signature    ${b.signature}`);
-  L.push(`version      ${b.version}`);
-  L.push(`options      ${hex(b.options, 4)}  (${flagNames.join(', ') || 'none'})`);
-  L.push(`entries      ${b.entryCount}`);
-  L.push(`pack checksum ${b.packChecksum}`);
+  L.push(T`## Header  ${at(0)}, ${12 + b.hashLength} bytes`);
+  L.push(T`signature    ${b.signature}`);
+  L.push(T`version      ${b.version}`);
+  L.push(T`options      ${hex(b.options, 4)}  (${flagNames.join(', ') || T`none`})`);
+  L.push(T`entries      ${b.entryCount}`);
+  L.push(T`pack checksum ${b.packChecksum}`);
   L.push('');
   b.typeBitmaps.forEach((t, i) => {
-    L.push(`## Type bitmap: ${TYPE_NAMES[i]}  ${at(t.offset)}, ${t.length} bytes`);
+    L.push(T`## Type bitmap: ${TYPE_NAMES[i]}  ${at(t.offset)}, ${t.length} bytes`);
     L.push(...ewahLines(t, '', max));
     L.push('');
   });
-  L.push(`## Entries (${b.entries.length})`);
+  L.push(T`## Entries (${b.entries.length})`);
   b.entries.slice(0, max).forEach((e, i) => {
-    L.push(`### [${i}]  ${at(e.offset)}, ${6 + e.bitmap.length} bytes`);
-    L.push(`object pos   ${e.objectPos}  (${nameOf(e.objectPos)})`);
-    L.push(`xor offset   ${e.xorOffset}${e.xorOffset ? `  (stored as XOR with entry [${i - e.xorOffset}])` : '  (stored as is)'}`);
-    L.push(`flags        ${hex(e.flags, 2)}${e.flags & 1 ? '  (REUSE)' : ''}`);
-    L.push(`bitmap       ${at(e.bitmap.offset)}, ${e.bitmap.length} bytes`);
+    L.push(T`### [${i}]  ${at(e.offset)}, ${6 + e.bitmap.length} bytes`);
+    L.push(T`object pos   ${e.objectPos}  (${nameOf(e.objectPos)})`);
+    L.push(T`xor offset   ${e.xorOffset}${e.xorOffset ? T`  (stored as XOR with entry [${i - e.xorOffset}])` : T`  (stored as is)`}`);
+    L.push(T`flags        ${hex(e.flags, 2)}${e.flags & 1 ? T`  (REUSE)` : ''}`);
+    L.push(T`bitmap       ${at(e.bitmap.offset)}, ${e.bitmap.length} bytes`);
     L.push(...ewahLines(e.bitmap, '  ', 64));
     L.push('');
   });
   if (b.extraLength) {
-    L.push(`## ${b.options & 0x20 ? 'Pseudo-merge data (not decoded by this viewer)' : 'Unknown data'}  ${at(b.extraOffset)}, ${b.extraLength} bytes`);
+    L.push(T`## ${b.options & 0x20 ? T`Pseudo-merge data (not decoded by this viewer)` : T`Unknown data`}  ${at(b.extraOffset)}, ${b.extraLength} bytes`);
     L.push(...hexdumpLines(b.raw.subarray(b.extraOffset, b.extraOffset + b.extraLength), b.extraOffset, '    ', 64 * 1024));
     L.push('');
   }
   if (b.lookupTable) {
-    L.push(`## Lookup table  ${at(b.lookupOffset!)}, ${b.lookupTable.length} × 16 bytes  "<commit pos: 4> <entry offset: 8> <xor row: 4>"`);
+    L.push(T`## Lookup table  ${at(b.lookupOffset!)}, ${b.lookupTable.length} × 16 bytes  "<commit pos: 4> <entry offset: 8> <xor row: 4>"`);
     b.lookupTable.forEach((r, i) =>
-      L.push(`${at(r.offset)}  #${i} commit ${r.commitPos} (${nameOf(r.commitPos)})  entry ${at(r.entryOffset)}  xor row ${r.xorRow === 0xffffffff ? 'none' : r.xorRow}`));
+      L.push(T`${at(r.offset)}  #${i} commit ${r.commitPos} (${nameOf(r.commitPos)})  entry ${at(r.entryOffset)}  xor row ${r.xorRow === 0xffffffff ? T`none` : r.xorRow}`));
     L.push('');
   }
   if (b.hashCache) {
-    L.push(`## Name-hash cache  ${at(b.hashCacheOffset!)}, ${b.hashCache.length} × 4 bytes  (one per object in .idx order; hash of the path it was packed under)`);
+    L.push(T`## Name-hash cache  ${at(b.hashCacheOffset!)}, ${b.hashCache.length} × 4 bytes  (one per object in .idx order; hash of the path it was packed under)`);
     b.hashCache.slice(0, max).forEach((h, i) => L.push(`${at(b.hashCacheOffset! + i * 4)}  [${i}] ${hex(h, 8)}  (${nameOf(i)})`));
     if (b.hashCache.length > max) {
-      L.push(`... (${b.hashCache.length - max} more rows not shown)`);
+      L.push(T`... (${b.hashCache.length - max} more rows not shown)`);
     }
     L.push('');
   }
-  L.push(`## Checksum  ${at(b.checksumOffset)}, ${b.hashLength} bytes`);
-  L.push(`stored       ${b.checksum}`);
-  L.push(`computed     ${b.computedChecksum}  (${b.hashLength === 32 ? 'SHA-256' : 'SHA-1'} of all preceding bytes)`);
-  L.push(`result       ${b.checksumOk ? 'OK' : 'MISMATCH'}`);
+  L.push(T`## Checksum  ${at(b.checksumOffset)}, ${b.hashLength} bytes`);
+  L.push(T`stored       ${b.checksum}`);
+  L.push(T`computed     ${b.computedChecksum}  (${b.hashLength === 32 ? T`SHA-256` : T`SHA-1`} of all preceding bytes)`);
+  L.push(T`result       ${b.checksumOk ? T`OK` : T`MISMATCH`}`);
   L.push('');
   L.push('');
 
   L.push(rule);
-  L.push('PART 3  REACHABLE OBJECTS  (computed by this viewer — NOT stored in this form)');
+  L.push(T`PART 3  REACHABLE OBJECTS  (computed by this viewer — NOT stored in this form)`);
   L.push(rule);
   L.push('');
   b.entries.slice(0, max).forEach((e, i) => {
     const bits = setBits(resolved[i]);
-    L.push(`### [${i}] ${nameOf(e.objectPos)}: ${bits.length} reachable object(s)`);
+    L.push(T`### [${i}] ${nameOf(e.objectPos)}: ${bits.length} reachable object(s)`);
     for (const k of bits.slice(0, maxListed)) {
-      L.push(`    bit ${String(k).padStart(6)}  ${opts.packOrderOids?.[k] ?? ''}`);
+      L.push(T`    bit ${String(k).padStart(6)}  ${opts.packOrderOids?.[k] ?? ''}`);
     }
     if (bits.length > maxListed) {
-      L.push(`    ... (${bits.length - maxListed} more)`);
+      L.push(T`    ... (${bits.length - maxListed} more)`);
     }
     L.push('');
   });

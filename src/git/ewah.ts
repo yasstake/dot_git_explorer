@@ -1,3 +1,4 @@
+import { T } from './i18n';
 // EWAH compressed bitmaps as stored in .bitmap files. No VS Code dependency.
 //
 // Layout: <bit size: 4> <word count: 4> <words: 8 each> <position of the last run-length word: 4>
@@ -72,7 +73,7 @@ export function parseEwah(buf: Buffer, offset: number): Ewah {
     for (let k = 0; k < literalCount; k++) {
       const lit = words[w + 1 + k];
       if (lit === undefined) {
-        warnings.push(`RLW at word ${w} announces ${literalCount} literal words, only ${words.length - w - 1} follow`);
+        warnings.push(T`RLW at word ${w} announces ${literalCount} literal words, only ${words.length - w - 1} follow`);
         break;
       }
       run.literals.push(lit);
@@ -87,7 +88,7 @@ export function parseEwah(buf: Buffer, offset: number): Ewah {
     w += 1 + literalCount;
   }
   if (runs.length && runs[runs.length - 1].wordIndex !== rlwPosition) {
-    warnings.push(`last RLW is word ${runs[runs.length - 1].wordIndex}, header says ${rlwPosition}`);
+    warnings.push(T`last RLW is word ${runs[runs.length - 1].wordIndex}, header says ${rlwPosition}`);
   }
   return { offset, length: end - offset, bitSize, wordCount, rlwPosition, runs, bits, warnings };
 }

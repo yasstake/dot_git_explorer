@@ -4,7 +4,8 @@
 // Each line is: <old oid> SP <new oid> SP <name> SP <<email>> SP <timestamp> SP <tz> TAB <message> LF
 // Format reference: https://git-scm.com/docs/git-update-ref#_logging_updates
 
-import { RAW_TEXT_INTRO, rawTextSection } from './rawText';
+import { T } from './i18n';
+import { rawTextIntro, rawTextSection } from './rawText';
 import { hex } from './looseObjectFile';
 
 export interface ReflogEntry {
@@ -64,7 +65,7 @@ export function parseReflog(buf: Buffer, refName: string): Reflog {
       e.hasTab = m[7] !== undefined;
       e.message = m[7] ?? '';
     } else {
-      e.malformed = raw === '' ? 'empty line' : 'does not match "<old> <new> <name> <<email>> <time> <tz>\\t<message>"';
+      e.malformed = raw === '' ? T`empty line` : T`does not match "<old> <new> <name> <<email>> <time> <tz>\\t<message>"`;
     }
     entries.push(e);
     pos = nl < 0 ? buf.length : nl + 1;
@@ -87,15 +88,15 @@ const isZero = (oid: string) => /^0+$/.test(oid);
 /** What the update did: created, deleted, or moved. */
 function describeMove(e: ReflogEntry): string {
   if (isZero(e.oldOid) && isZero(e.newOid)) {
-    return 'no object before or after';
+    return T`no object before or after`;
   }
   if (isZero(e.oldOid)) {
-    return 'ref created';
+    return T`ref created`;
   }
   if (isZero(e.newOid)) {
-    return 'ref deleted';
+    return T`ref deleted`;
   }
-  return e.oldOid === e.newOid ? 'same object (no move)' : 'moved';
+  return e.oldOid === e.newOid ? T`same object (no move)` : T`moved`;
 }
 
 function formatTime(sec: number, tz: string): string {
@@ -112,36 +113,36 @@ export function formatReflog(r: Reflog, opts: { maxRows?: number } = {}): string
   const valid = r.entries.filter((e) => !e.malformed);
   const short = shortName(r.refName);
 
-  L.push(`# Git reflog of ${r.refName} — decoded view`);
-  L.push('# This view has three parts:');
-  L.push('#   PART 1  SUMMARY      newest first, like `git reflog` (made by this viewer; the file is oldest first)');
-  L.push('#   PART 2  FILE LAYOUT  every line of the file, in file order, split into its fields');
-  L.push(RAW_TEXT_INTRO);
-  L.push('# PART 1 repeats a few fields of PART 2 for a quick look; it adds nothing to the file.');
+  L.push(T`# Git reflog of ${r.refName} — decoded view`);
+  L.push(T`# This view has three parts:`);
+  L.push(T`#   PART 1  SUMMARY      newest first, like \`git reflog\` (made by this viewer; the file is oldest first)`);
+  L.push(T`#   PART 2  FILE LAYOUT  every line of the file, in file order, split into its fields`);
+  L.push(rawTextIntro());
+  L.push(T`# PART 1 repeats a few fields of PART 2 for a quick look; it adds nothing to the file.`);
   L.push('');
 
   L.push(rule);
-  L.push(`PART 1  SUMMARY  (made by this viewer; ${short}@{n} counts back from the newest entry)`);
+  L.push(T`PART 1  SUMMARY  (made by this viewer; ${short}@{n} counts back from the newest entry)`);
   L.push(rule);
-  L.push(`${r.entries.length} line(s), ${valid.length} entr${valid.length === 1 ? 'y' : 'ies'}` +
-    `${r.entries.length !== valid.length ? `, ${r.entries.length - valid.length} malformed line(s)` : ''}`);
+  L.push(T`${r.entries.length} line(s), ${valid.length} entr${valid.length === 1 ? 'y' : T`ies`}` +
+    `${r.entries.length !== valid.length ? T`, ${r.entries.length - valid.length} malformed line(s)` : ''}`);
   L.push('');
-  L.push(`#  ref@{n}          new object${' '.repeat(Math.max(0, (valid[0]?.newOid.length ?? 40) - 10))}  time                        message`);
+  L.push(T`#  ref@{n}          new object${' '.repeat(Math.max(0, (valid[0]?.newOid.length ?? 40) - 10))}  time                        message`);
   const newestFirst = [...valid].reverse();
   newestFirst.slice(0, max).forEach((e, n) => {
     L.push(`${`${short}@{${n}}`.padEnd(17)} ${e.newOid}  ${formatTime(e.timestamp, e.timezone)}   ${e.message}`);
   });
   if (newestFirst.length > max) {
-    L.push(`... (${newestFirst.length - max} more entries not shown)`);
+    L.push(T`... (${newestFirst.length - max} more entries not shown)`);
   }
   L.push('');
   L.push('');
 
   L.push(rule);
-  L.push('PART 2  FILE LAYOUT  (everything stored in the file, in byte order)');
-  L.push('#   @0x... = byte offset from the start of the file');
-  L.push('#   each line: <old object> SP <new object> SP <name> SP <<email>> SP <time> SP <timezone> TAB <message> LF');
-  L.push('#   text in (parentheses) is an interpretation; everything else is the stored value');
+  L.push(T`PART 2  FILE LAYOUT  (everything stored in the file, in byte order)`);
+  L.push(T`#   @0x... = byte offset from the start of the file`);
+  L.push(T`#   each line: <old object> SP <new object> SP <name> SP <<email>> SP <time> SP <timezone> TAB <message> LF`);
+  L.push(T`#   text in (parentheses) is an interpretation; everything else is the stored value`);
   L.push(rule);
   L.push('');
   // @{n} of each valid line, counted from the end
@@ -149,33 +150,33 @@ export function formatReflog(r: Reflog, opts: { maxRows?: number } = {}): string
   newestFirst.forEach((e, n) => nOf.set(e, n));
   r.entries.slice(0, max).forEach((e, i) => {
     if (e.malformed) {
-      L.push(`### line ${i + 1}  ${at(e.offset)}, ${e.length} bytes  (MALFORMED: ${e.malformed})`);
-      L.push(`raw          ${JSON.stringify(e.raw)}`);
+      L.push(T`### line ${i + 1}  ${at(e.offset)}, ${e.length} bytes  (MALFORMED: ${e.malformed})`);
+      L.push(T`raw          ${JSON.stringify(e.raw)}`);
       L.push('');
       return;
     }
-    L.push(`### line ${i + 1}  ${at(e.offset)}, ${e.length} bytes  (${short}@{${nOf.get(e)}})`);
-    L.push(`old          ${e.oldOid}${isZero(e.oldOid) ? '  (none)' : ''}`);
-    L.push(`new          ${e.newOid}${isZero(e.newOid) ? '  (none)' : ''}  (${describeMove(e)})`);
-    L.push(`name         ${e.name}`);
-    L.push(`email        ${e.email}`);
-    L.push(`time         ${e.timestamp}  (${formatTime(e.timestamp, e.timezone)})`);
-    L.push(`timezone     ${e.timezone}`);
+    L.push(T`### line ${i + 1}  ${at(e.offset)}, ${e.length} bytes  (${short}@{${nOf.get(e)}})`);
+    L.push(T`old          ${e.oldOid}${isZero(e.oldOid) ? T`  (none)` : ''}`);
+    L.push(T`new          ${e.newOid}${isZero(e.newOid) ? T`  (none)` : ''}  (${describeMove(e)})`);
+    L.push(T`name         ${e.name}`);
+    L.push(T`email        ${e.email}`);
+    L.push(T`time         ${e.timestamp}  (${formatTime(e.timestamp, e.timezone)})`);
+    L.push(T`timezone     ${e.timezone}`);
     if (e.hasTab) {
       const colon = e.message.indexOf(': ');
-      L.push(`message      ${e.message}${colon > 0 ? `  (action: ${e.message.slice(0, colon)})` : ''}`);
+      L.push(T`message      ${e.message}${colon > 0 ? T`  (action: ${e.message.slice(0, colon)})` : ''}`);
     } else {
-      L.push('message      (no TAB: this line has no message)');
+      L.push(T`message      (no TAB: this line has no message)`);
     }
     if (!e.hasNewline) {
-      L.push('(no newline at the end of this line)');
+      L.push(T`(no newline at the end of this line)`);
     }
     L.push('');
   });
   if (r.entries.length > max) {
-    L.push(`... (${r.entries.length - max} more lines not shown)`);
+    L.push(T`... (${r.entries.length - max} more lines not shown)`);
   }
-  L.push(`(end of file at ${at(r.fileSize)})`);
+  L.push(T`(end of file at ${at(r.fileSize)})`);
   L.push(...rawTextSection(r.source));
   L.push('');
   return L.join('\n');

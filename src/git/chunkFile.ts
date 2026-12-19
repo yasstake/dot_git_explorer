@@ -1,3 +1,4 @@
+import { T } from './i18n';
 // The "chunk-based file format" shared by commit-graph and multi-pack-index:
 // a table of (4-byte chunk id, 8-byte offset) rows ending with a terminating row whose id is 0.
 // No VS Code dependency.
@@ -48,14 +49,14 @@ export function parseChunkTable(buf: Buffer, offset: number, count: number): Chu
   }
   const term = rows[count];
   if (term.rawId !== 0) {
-    warnings.push(`the terminating chunk row has id ${chunkIdName(term.rawId)}, expected 0`);
+    warnings.push(T`the terminating chunk row has id ${chunkIdName(term.rawId)}, expected 0`);
   }
   const chunks: Chunk[] = [];
   for (let i = 0; i < count; i++) {
     const r = rows[i];
     const length = rows[i + 1].offset - r.offset;
     if (length < 0 || r.offset > buf.length || rows[i + 1].offset > buf.length) {
-      warnings.push(`chunk ${chunkIdName(r.rawId)} has an invalid range ${r.offset}..${rows[i + 1].offset}`);
+      warnings.push(T`chunk ${chunkIdName(r.rawId)} has an invalid range ${r.offset}..${rows[i + 1].offset}`);
     }
     chunks.push({ id: chunkIdName(r.rawId), rawId: r.rawId, rowOffset: r.rowOffset, offset: r.offset, length: Math.max(0, length) });
   }

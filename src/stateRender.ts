@@ -1,5 +1,6 @@
 // Render any small file of a git dir (state files and .mtimes) as a decoded text view.
 // No VS Code dependency, so tests can call it.
+import { T } from './git/i18n';
 import * as fs from 'fs';
 import * as path from 'path';
 import { parseConfig } from './git/configFile';
@@ -52,7 +53,7 @@ export async function renderStateFile(gitDir: string, filePath: string): Promise
   }
   const doc = decodeStateFile(rel, buf, ctx);
   if (!doc) {
-    return `${rel}: no decoded view for this file.\n`;
+    return T`${rel}: no decoded view for this file.` + '\n';
   }
   return formatStateDoc(doc, { name: rel.split(path.sep).join('/') });
 }

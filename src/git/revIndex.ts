@@ -5,6 +5,7 @@
 //         <pack (or MIDX) checksum> <checksum of this file>
 // Format reference: https://git-scm.com/docs/gitformat-pack (pack-*.rev files)
 
+import { T } from './i18n';
 import { createHash } from 'crypto';
 import { hex } from './looseObjectFile';
 
@@ -41,7 +42,7 @@ export function parseRevIndex(buf: Buffer): RevIndex {
   const hashLength = hashId === 2 ? 32 : 20;
   const warnings: string[] = [];
   if (version !== 1) {
-    warnings.push(`unknown version ${version}`);
+    warnings.push(T`unknown version ${version}`);
   }
   const body = buf.length - 12 - 2 * hashLength;
   if (body < 0 || body % 4 !== 0) {
@@ -53,7 +54,7 @@ export function parseRevIndex(buf: Buffer): RevIndex {
   }
   const seen = new Set(positions);
   if (seen.size !== positions.length || positions.some((p) => p >= positions.length)) {
-    warnings.push('positions are not a permutation of 0..N-1');
+    warnings.push(T`positions are not a permutation of 0..N-1`);
   }
   const packChecksumOffset = 12 + body;
   const checksumOffset = packChecksumOffset + hashLength;
@@ -85,7 +86,7 @@ export function formatRevIndex(r: RevIndex, opts: FormatRevIndexOptions = {}): s
   const n = r.positions.length;
   const rule = '='.repeat(78);
   const at = (off: number) => `@${hex(off, 8)}`;
-  const indexName = opts.indexName ?? 'the .idx';
+  const indexName = opts.indexName ?? T`the .idx`;
   let orderOk: boolean | undefined;
   if (opts.offsets && opts.offsets.length === n) {
     orderOk = true;
@@ -104,67 +105,67 @@ export function formatRevIndex(r: RevIndex, opts: FormatRevIndexOptions = {}): s
       parts.push(opts.oids[pos]);
     }
     if (opts.packIds) {
-      parts.push(`pack #${opts.packIds[pos]}${opts.packNames?.[opts.packIds[pos]] ? ` ${opts.packNames[opts.packIds[pos]]}` : ''}`);
+      parts.push(T`pack #${opts.packIds[pos]}${opts.packNames?.[opts.packIds[pos]] ? ` ${opts.packNames[opts.packIds[pos]]}` : ''}`);
     }
     if (opts.offsets?.[pos] !== undefined) {
-      parts.push(`offset ${opts.offsets[pos]}`);
+      parts.push(T`offset ${opts.offsets[pos]}`);
     }
     return parts.join(', ');
   };
 
-  L.push('# Git reverse index (.rev) — decoded view');
-  L.push('# This view has two parts:');
-  L.push(`#   PART 1  SUMMARY      one row per object in pack order, joined with ${indexName} (made by this viewer)`);
-  L.push('#   PART 2  FILE LAYOUT  every byte region of the file, in file order');
+  L.push(T`# Git reverse index (.rev) — decoded view`);
+  L.push(T`# This view has two parts:`);
+  L.push(T`#   PART 1  SUMMARY      one row per object in pack order, joined with ${indexName} (made by this viewer)`);
+  L.push(T`#   PART 2  FILE LAYOUT  every byte region of the file, in file order`);
   L.push('');
 
   L.push(rule);
-  L.push('PART 1  SUMMARY  (made by this viewer)');
+  L.push(T`PART 1  SUMMARY  (made by this viewer)`);
   L.push(rule);
-  L.push(`version ${r.version}, ${r.hashLength === 32 ? 'SHA-256' : 'SHA-1'}, ${n} objects, checksum ${r.checksumOk ? 'OK' : 'NOT OK'}` +
-    (orderOk === undefined ? '' : `, pack order ${orderOk ? 'OK (offsets increase)' : 'NOT OK'}`));
+  L.push(T`version ${r.version}, ${r.hashLength === 32 ? T`SHA-256` : T`SHA-1`}, ${n} objects, checksum ${r.checksumOk ? T`OK` : T`NOT OK`}` +
+    (orderOk === undefined ? '' : T`, pack order ${orderOk ? T`OK (offsets increase)` : T`NOT OK`}`));
   if (!opts.oids) {
-    L.push(`(${indexName} was not found or does not match, so positions are not named)`);
+    L.push(T`(${indexName} was not found or does not match, so positions are not named)`);
   }
   for (const w of r.warnings) {
-    L.push(`WARNING      ${w}`);
+    L.push(T`WARNING      ${w}`);
   }
   L.push('');
-  L.push(`#   pack order k -> position in ${indexName} : object`);
+  L.push(T`#   pack order k -> position in ${indexName} : object`);
   for (let k = 0; k < Math.min(n, max); k++) {
     L.push(`${`[${k}]`.padStart(9)} -> ${String(r.positions[k]).padStart(7)} : ${describe(r.positions[k])}`);
   }
   if (n > max) {
-    L.push(`... (${n - max} more rows not shown)`);
+    L.push(T`... (${n - max} more rows not shown)`);
   }
   L.push('');
   L.push('');
 
   L.push(rule);
-  L.push('PART 2  FILE LAYOUT  (everything stored in the file, in byte order)');
-  L.push('#   @0x... = byte offset from the start of the file');
+  L.push(T`PART 2  FILE LAYOUT  (everything stored in the file, in byte order)`);
+  L.push(T`#   @0x... = byte offset from the start of the file`);
   L.push(rule);
   L.push('');
-  L.push(`## Header  ${at(0)}, 12 bytes`);
-  L.push(`signature    ${r.signature}`);
-  L.push(`version      ${r.version}`);
-  L.push(`hash id      ${r.hashId} (${r.hashId === 2 ? 'SHA-256' : r.hashId === 1 ? 'SHA-1' : 'unknown'})`);
+  L.push(T`## Header  ${at(0)}, 12 bytes`);
+  L.push(T`signature    ${r.signature}`);
+  L.push(T`version      ${r.version}`);
+  L.push(T`hash id      ${r.hashId} (${r.hashId === 2 ? T`SHA-256` : r.hashId === 1 ? T`SHA-1` : T`unknown`})`);
   L.push('');
-  L.push(`## Positions  ${at(r.positionsOffset)}, ${n} × 4 bytes  (k-th object in pack order -> its position in ${indexName})`);
+  L.push(T`## Positions  ${at(r.positionsOffset)}, ${n} × 4 bytes  (k-th object in pack order -> its position in ${indexName})`);
   for (let k = 0; k < Math.min(n, max); k++) {
     L.push(`${at(r.positionsOffset + k * 4)}  [${k}] ${r.positions[k]}`);
   }
   if (n > max) {
-    L.push(`... (${n - max} more rows not shown)`);
+    L.push(T`... (${n - max} more rows not shown)`);
   }
   L.push('');
-  L.push(`## Pack checksum  ${at(r.packChecksumOffset)}, ${r.hashLength} bytes`);
-  L.push(`stored       ${r.packChecksum}  (checksum of the pack / multi-pack-index this file belongs to)`);
+  L.push(T`## Pack checksum  ${at(r.packChecksumOffset)}, ${r.hashLength} bytes`);
+  L.push(T`stored       ${r.packChecksum}  (checksum of the pack / multi-pack-index this file belongs to)`);
   L.push('');
-  L.push(`## Checksum  ${at(r.checksumOffset)}, ${r.hashLength} bytes`);
-  L.push(`stored       ${r.checksum}`);
-  L.push(`computed     ${r.computedChecksum}  (${r.hashLength === 32 ? 'SHA-256' : 'SHA-1'} of all preceding bytes)`);
-  L.push(`result       ${r.checksumOk ? 'OK' : 'MISMATCH'}`);
+  L.push(T`## Checksum  ${at(r.checksumOffset)}, ${r.hashLength} bytes`);
+  L.push(T`stored       ${r.checksum}`);
+  L.push(T`computed     ${r.computedChecksum}  (${r.hashLength === 32 ? T`SHA-256` : T`SHA-1`} of all preceding bytes)`);
+  L.push(T`result       ${r.checksumOk ? T`OK` : T`MISMATCH`}`);
   L.push('');
   return L.join('\n');
 }

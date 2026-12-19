@@ -4,6 +4,7 @@
 //
 // Format reference: https://git-scm.com/docs/index-format
 
+import { T, tr } from './i18n';
 import { createHash } from 'crypto';
 
 export interface IndexEntry {
@@ -359,22 +360,22 @@ export function formatIndex(idx: GitIndex): string {
   const at = (off: number) => `@${hex(off, 8)}`;
 
   const rule = '='.repeat(78);
-  L.push('# Git index (.git/index) — decoded view');
-  L.push('# This view has two parts:');
-  L.push('#   PART 1  SUMMARY      a short table made by this viewer (not stored in the file this way)');
-  L.push('#   PART 2  FILE LAYOUT  every byte region of the file, in file order, with all fields');
-  L.push('# PART 1 repeats a few fields of PART 2 for a quick look; it adds no data of its own.');
+  L.push(T`# Git index (.git/index) — decoded view`);
+  L.push(T`# This view has two parts:`);
+  L.push(T`#   PART 1  SUMMARY      a short table made by this viewer (not stored in the file this way)`);
+  L.push(T`#   PART 2  FILE LAYOUT  every byte region of the file, in file order, with all fields`);
+  L.push(T`# PART 1 repeats a few fields of PART 2 for a quick look; it adds no data of its own.`);
   L.push('');
 
   L.push(rule);
-  L.push('PART 1  SUMMARY  (made by this viewer, one line per entry; details: see [n] in PART 2)');
+  L.push(T`PART 1  SUMMARY  (made by this viewer, one line per entry; details: see [n] in PART 2)`);
   L.push(rule);
-  L.push(`version ${idx.version}, ${idx.entryCount} entries, ${idx.extensions.length} extension(s)` +
+  L.push(T`version ${idx.version}, ${idx.entryCount} entries, ${idx.extensions.length} extension(s)` +
     (idx.extensions.length ? ` [${idx.extensions.map((x) => x.signature).join(', ')}]` : '') +
-    `, checksum ${idx.checksumOk ? 'OK' : 'NOT OK'}`);
+    T`, checksum ${idx.checksumOk ? T`OK` : T`NOT OK`}`);
   L.push('');
-  L.push('#   [n]  mode   object                                   stage  path');
-  L.push('#        (same columns as `git ls-files --stage`)');
+  L.push(T`#   [n]  mode   object                                   stage  path`);
+  L.push(T`#        (same columns as \`git ls-files --stage\`)`);
   idx.entries.forEach((e, i) => {
     L.push(`${`[${i}]`.padStart(5)}  ${e.mode.toString(8).padStart(6, '0')} ${e.oid} ${e.stage}      ${e.path}`);
   });
@@ -382,87 +383,87 @@ export function formatIndex(idx: GitIndex): string {
   L.push('');
 
   L.push(rule);
-  L.push('PART 2  FILE LAYOUT  (everything stored in the file, in byte order)');
-  L.push('#   @0x... = byte offset from the start of the file');
-  L.push('#   text in (parentheses) is an interpretation; everything else is the stored value');
+  L.push(T`PART 2  FILE LAYOUT  (everything stored in the file, in byte order)`);
+  L.push(T`#   @0x... = byte offset from the start of the file`);
+  L.push(T`#   text in (parentheses) is an interpretation; everything else is the stored value`);
   L.push(rule);
   L.push('');
-  L.push(`## 1. Header  ${at(0)}, 12 bytes`);
-  L.push(`signature    ${idx.signature}`);
-  L.push(`version      ${idx.version}`);
-  L.push(`entries      ${idx.entryCount}`);
-  L.push(`(file size   ${idx.fileSize} bytes — not stored, size of the whole file)`);
+  L.push(T`## 1. Header  ${at(0)}, 12 bytes`);
+  L.push(T`signature    ${idx.signature}`);
+  L.push(T`version      ${idx.version}`);
+  L.push(T`entries      ${idx.entryCount}`);
+  L.push(T`(file size   ${idx.fileSize} bytes — not stored, size of the whole file)`);
   L.push('');
 
-  L.push(`## 2. Entries (${idx.entries.length})  ${at(12)}`);
+  L.push(T`## 2. Entries (${idx.entries.length})  ${at(12)}`);
   L.push('');
   idx.entries.forEach((e, i) => {
-    L.push(`### [${i}] ${e.path}  ${at(e.offset)}, ${e.length} bytes`);
-    L.push(`ctime        ${describeTime(e.ctimeSec, e.ctimeNsec)}`);
-    L.push(`mtime        ${describeTime(e.mtimeSec, e.mtimeNsec)}`);
-    L.push(`dev          ${e.dev}`);
-    L.push(`ino          ${e.ino}`);
-    L.push(`mode         ${describeMode(e.mode)}`);
-    L.push(`uid          ${e.uid}`);
-    L.push(`gid          ${e.gid}`);
-    L.push(`size         ${e.size}`);
-    L.push(`object       ${e.oid}`);
-    L.push(`flags        ${hex(e.flags, 4)}`);
-    L.push(`  assume-valid   ${yesNo(e.assumeValid)}`);
-    L.push(`  extended       ${yesNo(e.extended)}`);
-    L.push(`  stage          ${STAGE_NAMES[e.stage]}`);
-    L.push(`  name length    ${e.nameLength}${e.nameLength === 0xfff ? ' (4095 or longer)' : ''}`);
+    L.push(T`### [${i}] ${e.path}  ${at(e.offset)}, ${e.length} bytes`);
+    L.push(T`ctime        ${describeTime(e.ctimeSec, e.ctimeNsec)}`);
+    L.push(T`mtime        ${describeTime(e.mtimeSec, e.mtimeNsec)}`);
+    L.push(T`dev          ${e.dev}`);
+    L.push(T`ino          ${e.ino}`);
+    L.push(T`mode         ${describeMode(e.mode)}`);
+    L.push(T`uid          ${e.uid}`);
+    L.push(T`gid          ${e.gid}`);
+    L.push(T`size         ${e.size}`);
+    L.push(T`object       ${e.oid}`);
+    L.push(T`flags        ${hex(e.flags, 4)}`);
+    L.push(T`  assume-valid   ${yesNo(e.assumeValid)}`);
+    L.push(T`  extended       ${yesNo(e.extended)}`);
+    L.push(T`  stage          ${tr(STAGE_NAMES[e.stage] ?? String(e.stage))}`);
+    L.push(T`  name length    ${e.nameLength}${e.nameLength === 0xfff ? T` (4095 or longer)` : ''}`);
     if (e.extendedFlags !== undefined) {
-      L.push(`extended flags ${hex(e.extendedFlags, 4)}`);
-      L.push(`  skip-worktree  ${yesNo(e.skipWorktree)}`);
-      L.push(`  intent-to-add  ${yesNo(e.intentToAdd)}`);
+      L.push(T`extended flags ${hex(e.extendedFlags, 4)}`);
+      L.push(T`  skip-worktree  ${yesNo(e.skipWorktree)}`);
+      L.push(T`  intent-to-add  ${yesNo(e.intentToAdd)}`);
     }
     if (e.prefixStrip !== undefined) {
-      L.push(`path prefix  strip ${e.prefixStrip} byte(s) from previous path, then append "${e.storedSuffix}"`);
+      L.push(T`path prefix  strip ${e.prefixStrip} byte(s) from previous path, then append "${e.storedSuffix}"`);
     }
-    L.push(`path         ${e.path}`);
+    L.push(T`path         ${e.path}`);
     L.push('');
   });
 
-  L.push(`## 3. Extensions (${idx.extensions.length})`);
+  L.push(T`## 3. Extensions (${idx.extensions.length})`);
   L.push('');
   for (const x of idx.extensions) {
-    const name = EXTENSION_NAMES[x.signature];
-    L.push(`### ${x.signature}${name ? ` — ${name}` : ''}  ${at(x.offset)}, ${x.size} bytes of data${x.optional ? ' (optional)' : ''}`);
+    const name = EXTENSION_NAMES[x.signature] && tr(EXTENSION_NAMES[x.signature]);
+    L.push(T`### ${x.signature}${name ? ` — ${name}` : ''}  ${at(x.offset)}, ${x.size} bytes of data${x.optional ? T` (optional)` : ''}`);
     if (x.decodeError) {
-      L.push(`(could not decode: ${x.decodeError})`);
+      L.push(T`(could not decode: ${x.decodeError})`);
     }
     if (x.tree) {
-      L.push('# <path>  entries=<index entries covered>  subtrees=<n>  <tree object>');
+      L.push(T`# <path>  entries=<index entries covered>  subtrees=<n>  <tree object>`);
       for (const t of x.tree) {
         const p = t.path === '' ? '(root)' : t.path;
         const oid = t.oid ?? '(invalidated)';
-        L.push(`${p.padEnd(24)} entries=${String(t.entryCount).padEnd(4)} subtrees=${String(t.subtreeCount).padEnd(3)} ${oid}`);
+        L.push(T`${p.padEnd(24)} entries=${String(t.entryCount).padEnd(4)} subtrees=${String(t.subtreeCount).padEnd(3)} ${oid}`);
       }
     } else if (x.resolveUndo) {
       for (const r of x.resolveUndo) {
-        L.push(`path ${r.path}`);
-        r.modes.forEach((m, s) => L.push(`  stage ${s + 1}  mode ${m.padStart(6)}  ${r.oids[s] ?? '-'}`));
+        L.push(T`path ${r.path}`);
+        r.modes.forEach((m, s) => L.push(T`  stage ${s + 1}  mode ${m.padStart(6)}  ${r.oids[s] ?? '-'}`));
       }
     } else if (x.endOfIndexOffset !== undefined) {
-      L.push(`end of entries offset  ${x.endOfIndexOffset} (${hex(x.endOfIndexOffset, 8)})`);
-      L.push(`extensions hash        ${x.endOfIndexHash}`);
+      L.push(T`end of entries offset  ${x.endOfIndexOffset} (${hex(x.endOfIndexOffset, 8)})`);
+      L.push(T`extensions hash        ${x.endOfIndexHash}`);
     } else {
-      L.push('(raw data)');
+      L.push(T`(raw data)`);
       L.push(...hexdumpLines(x.data, x.offset + 8));
     }
     L.push('');
   }
 
-  L.push(`## 4. Checksum  ${at(idx.fileSize - idx.hashLength)}, ${idx.hashLength} bytes`);
-  L.push(`stored       ${idx.checksum}`);
-  L.push(`computed     ${idx.computedChecksum}  (${idx.hashLength === 32 ? 'SHA-256' : 'SHA-1'} of all preceding bytes)`);
+  L.push(T`## 4. Checksum  ${at(idx.fileSize - idx.hashLength)}, ${idx.hashLength} bytes`);
+  L.push(T`stored       ${idx.checksum}`);
+  L.push(T`computed     ${idx.computedChecksum}  (${idx.hashLength === 32 ? T`SHA-256` : T`SHA-1`} of all preceding bytes)`);
   if (idx.checksumOk) {
-    L.push('result       OK');
+    L.push(T`result       OK`);
   } else if (/^0+$/.test(idx.checksum)) {
-    L.push('result       not stored (all zeros; index.skipHash is probably enabled)');
+    L.push(T`result       not stored (all zeros; index.skipHash is probably enabled)`);
   } else {
-    L.push('result       MISMATCH');
+    L.push(T`result       MISMATCH`);
   }
   L.push('');
   return L.join('\n');

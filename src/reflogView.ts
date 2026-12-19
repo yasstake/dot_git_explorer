@@ -1,3 +1,4 @@
+import { T } from './git/i18n';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -27,7 +28,7 @@ export class ReflogViewProvider implements vscode.TextDocumentContentProvider, v
       const buf = await fs.promises.readFile(logPath);
       return formatReflog(parseReflog(buf, refNameFromLogPath(path.relative(gitDir, logPath))));
     } catch (err) {
-      return `Could not decode ${logPath}\n\n${err instanceof Error ? err.message : String(err)}\n`;
+      return T`Could not decode ${logPath}\n\n${err instanceof Error ? err.message : String(err)}\n`;
     }
   }
 

@@ -1,0 +1,16 @@
+{
+  "view.files": ".git",
+  "view.objects": "Git objects (inside files)",
+  "view.welcome": "No .git directory was found in the open workspace folders.",
+  "command.refresh": "Refresh",
+  "command.revealInOS": "Reveal in File Explorer",
+  "command.copyPath": "Copy Path",
+  "command.openRaw": "Open Raw File",
+  "command.followLink": "Follow Link",
+  "command.openDecoded": "Open Decoded View",
+  "command.selectLanguage": "Select Display Language (日本語 / English)",
+  "config.language.auto": "Follow the VS Code display language",
+  "config.language.en": "English",
+  "config.language.ja": "Japanese",
+  "config.language": "Language of the decoded views and the tree descriptions. Stored file contents are never translated."
+}

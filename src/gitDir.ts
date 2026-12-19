@@ -1,4 +1,5 @@
 // Pure Node.js helpers (no `vscode` import) so they can be unit-tested.
+import { T } from './git/i18n';
 import * as fs from 'fs';
 import * as path from 'path';
 import { stateFileSpec } from './git/stateFiles';
@@ -83,58 +84,58 @@ export async function listDir(dir: string): Promise<DirEntry[]> {
 export function describeEntry(relPath: string): string | undefined {
   const p = relPath.split(path.sep).join('/');
   const known: Record<string, string> = {
-    'HEAD': 'current branch',
-    'config': 'repository config',
-    'description': 'used by GitWeb',
-    'index': 'staging area (binary)',
-    'packed-refs': 'packed references',
-    'FETCH_HEAD': 'last fetch result',
-    'ORIG_HEAD': 'HEAD before risky op',
-    'MERGE_HEAD': 'merge in progress',
-    'COMMIT_EDITMSG': 'last commit message',
-    'refs': 'branches, tags, remotes',
-    'refs/heads': 'local branches',
-    'refs/tags': 'tags',
-    'refs/remotes': 'remote-tracking branches',
-    'objects': 'object database',
-    'objects/pack': 'packfiles',
-    'objects/info': 'object db info',
-    'objects/info/commit-graph': 'commit-graph (binary)',
-    'objects/info/commit-graphs': 'split commit-graph',
-    'objects/pack/multi-pack-index': 'multi-pack-index (binary)',
-    'hooks': 'client/server hooks',
-    'info': 'exclude etc.',
-    'logs': 'reflogs',
-    'worktrees': 'linked worktrees',
-    'modules': 'submodule repos',
-    'branches': 'old remote shorthands (unused)',
-    'rebase-merge': 'rebase in progress (interactive / merge backend)',
-    'rebase-apply': 'rebase --apply or git am in progress',
-    'sequencer': 'cherry-pick / revert in progress',
-    'rr-cache': 'recorded conflict resolutions (rerere)',
-    'REBASE_HEAD': 'commit being rebased',
-    'CHERRY_PICK_HEAD': 'commit being cherry-picked',
-    'REVERT_HEAD': 'commit being reverted',
-    'AUTO_MERGE': 'tree of the conflicted merge',
-    'BISECT_HEAD': 'bisect --no-checkout position',
+    'HEAD': T`current branch`,
+    'config': T`repository config`,
+    'description': T`used by GitWeb`,
+    'index': T`staging area (binary)`,
+    'packed-refs': T`packed references`,
+    'FETCH_HEAD': T`last fetch result`,
+    'ORIG_HEAD': T`HEAD before risky op`,
+    'MERGE_HEAD': T`merge in progress`,
+    'COMMIT_EDITMSG': T`last commit message`,
+    'refs': T`branches, tags, remotes`,
+    'refs/heads': T`local branches`,
+    'refs/tags': T`tags`,
+    'refs/remotes': T`remote-tracking branches`,
+    'objects': T`object database`,
+    'objects/pack': T`packfiles`,
+    'objects/info': T`object db info`,
+    'objects/info/commit-graph': T`commit-graph (binary)`,
+    'objects/info/commit-graphs': T`split commit-graph`,
+    'objects/pack/multi-pack-index': T`multi-pack-index (binary)`,
+    'hooks': T`client/server hooks`,
+    'info': T`exclude etc.`,
+    'logs': T`reflogs`,
+    'worktrees': T`linked worktrees`,
+    'modules': T`submodule repos`,
+    'branches': T`old remote shorthands (unused)`,
+    'rebase-merge': T`rebase in progress (interactive / merge backend)`,
+    'rebase-apply': T`rebase --apply or git am in progress`,
+    'sequencer': T`cherry-pick / revert in progress`,
+    'rr-cache': T`recorded conflict resolutions (rerere)`,
+    'REBASE_HEAD': T`commit being rebased`,
+    'CHERRY_PICK_HEAD': T`commit being cherry-picked`,
+    'REVERT_HEAD': T`commit being reverted`,
+    'AUTO_MERGE': T`tree of the conflicted merge`,
+    'BISECT_HEAD': T`bisect --no-checkout position`,
   };
   if (known[p]) {
     return known[p];
   }
   if (/^objects\/[0-9a-f]{2}$/.test(p)) {
-    return 'loose objects';
+    return T`loose objects`;
   }
   if (/^objects\/[0-9a-f]{2}\/[0-9a-f]{38}$/.test(p)) {
-    return 'loose object (zlib)';
+    return T`loose object (zlib)`;
   }
   if (/^objects\/pack\/[^/]+\.mtimes$/.test(p)) {
-    return 'cruft pack mtimes (binary)';
+    return T`cruft pack mtimes (binary)`;
   }
   if (/^worktrees\/[^/]+$/.test(p)) {
-    return 'linked worktree state';
+    return T`linked worktree state`;
   }
   if (/^modules\/[^/]+$/.test(p)) {
-    return 'submodule';
+    return T`submodule`;
   }
   return stateFileSpec(relPath)?.short;
 }

@@ -4,7 +4,8 @@
 //
 // Formats: https://git-scm.com/docs/gitrepository-layout
 
-import { RAW_TEXT_INTRO, rawTextSection } from './rawText';
+import { T } from './i18n';
+import { rawTextIntro, rawTextSection } from './rawText';
 import { hex } from './looseObjectFile';
 import { RefStep } from './refs';
 
@@ -103,7 +104,7 @@ function describeObject(oid: string, objects?: Map<string, ObjectInfo>): string 
     return '';
   }
   if (!o.type) {
-    return '  (object not found in this repository)';
+    return T`  (object not found in this repository)`;
   }
   return `  (${o.type}${o.where ? `, ${o.where}` : ''}${o.summary ? `: ${o.summary}` : ''})`;
 }
@@ -115,26 +116,26 @@ export function formatRefFile(r: RefFile, opts: FormatRefFileOptions = {}): stri
   const at = (off: number) => `@${hex(off, 8)}`;
   const objects = opts.objects;
 
-  L.push(`# Git ref file ${r.name} — decoded view`);
-  L.push('# This view has three parts:');
-  L.push('#   PART 1  SUMMARY      where the ref(s) lead, followed by this viewer (not stored in this file)');
-  L.push('#   PART 2  FILE LAYOUT  every line of the file, in file order, split into its fields');
-  L.push(RAW_TEXT_INTRO);
-  L.push('# Object ids and ref names are links: follow them to the commit, then its tree and blobs.');
+  L.push(T`# Git ref file ${r.name} — decoded view`);
+  L.push(T`# This view has three parts:`);
+  L.push(T`#   PART 1  SUMMARY      where the ref(s) lead, followed by this viewer (not stored in this file)`);
+  L.push(T`#   PART 2  FILE LAYOUT  every line of the file, in file order, split into its fields`);
+  L.push(rawTextIntro());
+  L.push(T`# Object ids and ref names are links: follow them to the commit, then its tree and blobs.`);
   L.push('');
 
   L.push(rule);
-  L.push('PART 1  SUMMARY  (made by this viewer)');
+  L.push(T`PART 1  SUMMARY  (made by this viewer)`);
   L.push(rule);
   if (opts.chain) {
     const { steps, missing } = opts.chain;
     steps.forEach((s, i) => {
-      const value = s.symbolicTarget ? `ref: ${s.symbolicTarget}` : s.oid ?? '(not an object id)';
-      L.push(`${i === 0 ? '' : '  -> '}${s.name}  [${s.source === 'loose' ? 'file' : 'packed-refs'}]  ${value}`);
+      const value = s.symbolicTarget ? `ref: ${s.symbolicTarget}` : s.oid ?? T`(not an object id)`;
+      L.push(`${i === 0 ? '' : '  -> '}${s.name}  [${s.source === 'loose' ? T`file` : T`packed-refs`}]  ${value}`);
     });
     const last = steps[steps.length - 1];
     if (missing) {
-      L.push(`  -> ${missing}  (does not exist yet${steps.length ? ': e.g. a new repository with no commits' : ''})`);
+      L.push(T`  -> ${missing}  (does not exist yet${steps.length ? T`: e.g. a new repository with no commits` : ''})`);
     } else if (last?.oid) {
       L.push(`  => ${last.oid}${describeObject(last.oid, objects)}`);
     }
@@ -142,14 +143,14 @@ export function formatRefFile(r: RefFile, opts: FormatRefFileOptions = {}): stri
   const oidLines = r.lines.filter((l) => l.kind === 'oid');
   if (!opts.chain && oidLines.length) {
     // MERGE_HEAD of an octopus merge: one commit per line.
-    L.push(`${oidLines.length} object id(s)${r.name === 'MERGE_HEAD' ? ' being merged into HEAD (one per branch merged)' : ''}:`);
+    L.push(T`${oidLines.length} object id(s)${r.name === 'MERGE_HEAD' ? T` being merged into HEAD (one per branch merged)` : ''}:`);
     for (const l of oidLines) {
       L.push(`  ${l.oid}${describeObject(l.oid!, objects)}`);
     }
   }
   const packedRefs = r.lines.filter((l) => l.kind === 'packed');
   if (packedRefs.length) {
-    L.push(`${packedRefs.length} packed ref(s):`);
+    L.push(T`${packedRefs.length} packed ref(s):`);
     r.lines.forEach((l, i) => {
       if (l.kind !== 'packed') {
         return;
@@ -158,62 +159,62 @@ export function formatRefFile(r: RefFile, opts: FormatRefFileOptions = {}): stri
       L.push(`  ${l.ref}`);
       L.push(`      ${l.oid}${describeObject(l.oid!, objects)}`);
       if (peeled) {
-        L.push(`      ^ ${peeled}${describeObject(peeled, objects)}  (the annotated tag points here)`);
+        L.push(T`      ^ ${peeled}${describeObject(peeled, objects)}  (the annotated tag points here)`);
       }
     });
   }
   const fetches = r.lines.filter((l) => l.kind === 'fetch');
   if (fetches.length) {
-    L.push(`${fetches.length} fetched ref(s); ${fetches.filter((f) => !f.notForMerge).length} marked for merge:`);
+    L.push(T`${fetches.length} fetched ref(s); ${fetches.filter((f) => !f.notForMerge).length} marked for merge:`);
     for (const f of fetches) {
-      L.push(`  ${f.oid}  ${f.notForMerge ? '(not for merge)' : '(for merge)   '}  ${f.text}${describeObject(f.oid!, objects)}`);
+      L.push(`  ${f.oid}  ${f.notForMerge ? T`(not for merge)` : T`(for merge)   `}  ${f.text}${describeObject(f.oid!, objects)}`);
     }
   }
   const bad = r.lines.filter((l) => l.kind === 'invalid' && l.raw !== '');
   if (bad.length) {
-    L.push(`WARNING      ${bad.length} line(s) do not follow the format`);
+    L.push(T`WARNING      ${bad.length} line(s) do not follow the format`);
   }
   L.push('');
   L.push('');
 
   L.push(rule);
-  L.push('PART 2  FILE LAYOUT  (everything stored in the file, in byte order)');
-  L.push('#   @0x... = byte offset from the start of the file');
-  L.push('#   text in (parentheses) is an interpretation; everything else is the stored value');
+  L.push(T`PART 2  FILE LAYOUT  (everything stored in the file, in byte order)`);
+  L.push(T`#   @0x... = byte offset from the start of the file`);
+  L.push(T`#   text in (parentheses) is an interpretation; everything else is the stored value`);
   L.push(rule);
   L.push('');
   r.lines.slice(0, max).forEach((l) => {
     const head = `${at(l.offset)}  `;
     switch (l.kind) {
       case 'symbolic':
-        L.push(`${head}ref: ${l.ref}   (symbolic ref: points to another ref)`);
+        L.push(T`${head}ref: ${l.ref}   (symbolic ref: points to another ref)`);
         break;
       case 'oid':
-        L.push(`${head}${l.oid}   (object id)${describeObject(l.oid!, objects)}`);
+        L.push(T`${head}${l.oid}   (object id)${describeObject(l.oid!, objects)}`);
         break;
       case 'header':
-        L.push(`${head}${l.raw}   (header; traits: ${l.text || 'none'})`);
+        L.push(T`${head}${l.raw}   (header; traits: ${l.text || T`none`})`);
         break;
       case 'packed':
-        L.push(`${head}${l.oid} ${l.ref}   (object id, space, ref name)`);
+        L.push(T`${head}${l.oid} ${l.ref}   (object id, space, ref name)`);
         break;
       case 'peeled':
-        L.push(`${head}^${l.oid}   (peeled: what the tag on the previous line points to)`);
+        L.push(T`${head}^${l.oid}   (peeled: what the tag on the previous line points to)`);
         break;
       case 'fetch':
-        L.push(`${head}${l.oid}\\t${l.notForMerge ? 'not-for-merge' : ''}\\t${l.text}   (object id, TAB, merge flag, TAB, description)`);
+        L.push(T`${head}${l.oid}\\t${l.notForMerge ? T`not-for-merge` : ''}\\t${l.text}   (object id, TAB, merge flag, TAB, description)`);
         break;
       default:
-        L.push(`${head}${JSON.stringify(l.raw)}   (${l.raw === '' ? 'empty line' : 'does not follow the format'})`);
+        L.push(`${head}${JSON.stringify(l.raw)}   (${l.raw === '' ? T`empty line` : T`does not follow the format`})`);
     }
     if (!l.hasNewline) {
-      L.push('            (no newline at the end of this line)');
+      L.push(T`            (no newline at the end of this line)`);
     }
   });
   if (r.lines.length > max) {
-    L.push(`... (${r.lines.length - max} more lines not shown)`);
+    L.push(T`... (${r.lines.length - max} more lines not shown)`);
   }
-  L.push(`(end of file at ${at(r.fileSize)})`);
+  L.push(T`(end of file at ${at(r.fileSize)})`);
   L.push(...rawTextSection(r.source));
   L.push('');
   return L.join('\n');

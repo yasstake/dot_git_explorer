@@ -9,12 +9,28 @@ import { REFLOG_SCHEME, ReflogViewProvider } from './reflogView';
 import { REF_SCHEME, RefViewProvider } from './refView';
 import { OBJECT_SCHEME, ObjectViewProvider } from './objectView';
 import { STATE_SCHEME, StateViewProvider } from './stateView';
-import { withPurpose } from './purposeWrap';
+import { refreshAllViews, withPurpose } from './purposeWrap';
+import { Locale, setLocale } from './git/i18n';
 import {
   BITMAP_SCHEME, ObjectLinkProvider, PACK_ENTRY_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PackViewProvider, REV_SCHEME,
 } from './packView';
 
+/** Display language from the setting: auto follows the VS Code display language. */
+function applyLocale(): Locale {
+  const setting = vscode.workspace.getConfiguration('dotGitExplorer').get<string>('language', 'auto');
+  const locale: Locale = setting === 'ja' || setting === 'en' ? setting : vscode.env.language.toLowerCase().startsWith('ja') ? 'ja' : 'en';
+  setLocale(locale);
+  return locale;
+}
+
+/** A decoded view: its provider wrapped with the purpose line, and the registration. */
+function registerView(scheme: string, provider: vscode.TextDocumentContentProvider): vscode.Disposable[] {
+  const wrapped = withPurpose(scheme, provider);
+  return [wrapped, vscode.workspace.registerTextDocumentContentProvider(scheme, wrapped)];
+}
+
 export function activate(context: vscode.ExtensionContext): { provider: GitTreeProvider; objectsProvider: ObjectsTreeProvider } {
+  applyLocale();
   const provider = new GitTreeProvider();
   const objectsProvider = new ObjectsTreeProvider();
   const objectsView = vscode.window.createTreeView('dotGitObjects', { treeDataProvider: objectsProvider, showCollapseAll: true });
@@ -61,23 +77,23 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
   context.subscriptions.push(
     provider,
     indexView,
-    vscode.workspace.registerTextDocumentContentProvider(INDEX_SCHEME, withPurpose(indexView)),
+    ...registerView(INDEX_SCHEME, indexView),
     objectView,
-    vscode.workspace.registerTextDocumentContentProvider(OBJECT_SCHEME, withPurpose(objectView)),
+    ...registerView(OBJECT_SCHEME, objectView),
     packView,
     reflogView,
     refView,
-    vscode.workspace.registerTextDocumentContentProvider(REF_SCHEME, withPurpose(refView)),
+    ...registerView(REF_SCHEME, refView),
     stateView,
-    vscode.workspace.registerTextDocumentContentProvider(STATE_SCHEME, withPurpose(stateView)),
-    vscode.workspace.registerTextDocumentContentProvider(REFLOG_SCHEME, withPurpose(reflogView)),
-    vscode.workspace.registerTextDocumentContentProvider(COMMIT_GRAPH_SCHEME, withPurpose(new GraphViewProvider())),
-    vscode.workspace.registerTextDocumentContentProvider(MIDX_SCHEME, withPurpose(new GraphViewProvider())),
-    vscode.workspace.registerTextDocumentContentProvider(PACK_INDEX_SCHEME, withPurpose(packView)),
-    vscode.workspace.registerTextDocumentContentProvider(PACK_SCHEME, withPurpose(packView)),
-    vscode.workspace.registerTextDocumentContentProvider(PACK_ENTRY_SCHEME, withPurpose(packView)),
-    vscode.workspace.registerTextDocumentContentProvider(REV_SCHEME, withPurpose(packView)),
-    vscode.workspace.registerTextDocumentContentProvider(BITMAP_SCHEME, withPurpose(packView)),
+    ...registerView(STATE_SCHEME, stateView),
+    ...registerView(REFLOG_SCHEME, reflogView),
+    ...registerView(COMMIT_GRAPH_SCHEME, new GraphViewProvider()),
+    ...registerView(MIDX_SCHEME, new GraphViewProvider()),
+    ...registerView(PACK_INDEX_SCHEME, packView),
+    ...registerView(PACK_SCHEME, packView),
+    ...registerView(PACK_ENTRY_SCHEME, packView),
+    ...registerView(REV_SCHEME, packView),
+    ...registerView(BITMAP_SCHEME, packView),
     vscode.languages.registerDocumentLinkProvider(
       ObjectLinkProvider.schemes.map((scheme) => ({ scheme })),
       new ObjectLinkProvider(),
@@ -105,6 +121,26 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     vscode.commands.registerCommand('dotGitExplorer.copyPath', (node: GitNode) =>
       vscode.env.clipboard.writeText(node.fullPath),
     ),
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration('dotGitExplorer.language')) {
+        applyLocale();
+        provider.refresh();
+        objectsProvider.refresh();
+        refreshAllViews();
+      }
+    }),
+    vscode.commands.registerCommand('dotGitExplorer.selectLanguage', async () => {
+      const current = vscode.workspace.getConfiguration('dotGitExplorer').get<string>('language', 'auto');
+      const items = [
+        { label: '日本語', value: 'ja' },
+        { label: 'English', value: 'en' },
+        { label: 'Auto (VS Code display language) / 自動（VS Code の表示言語）', value: 'auto' },
+      ].map((i) => ({ ...i, description: i.value === current ? '✓' : undefined }));
+      const pick = await vscode.window.showQuickPick(items, { placeHolder: 'Display language of Dot Git Explorer / 表示言語' });
+      if (pick) {
+        await vscode.workspace.getConfiguration('dotGitExplorer').update('language', pick.value, vscode.ConfigurationTarget.Global);
+      }
+    }),
     vscode.workspace.onDidChangeWorkspaceFolders(() => {
       provider.refresh();
       void rebuildWatchers();

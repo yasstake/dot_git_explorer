@@ -22,12 +22,12 @@
       "explorer": [
         {
           "id": "dotGitExplorer",
-          "name": ".git",
+          "name": "%view.files%",
           "icon": "$(git-commit)"
         },
         {
           "id": "dotGitObjects",
-          "name": "Git objects (inside files)",
+          "name": "%view.objects%",
           "icon": "$(git-commit)"
         }
       ]
@@ -35,40 +35,46 @@
     "viewsWelcome": [
       {
         "view": "dotGitExplorer",
-        "contents": "No .git directory was found in the open workspace folders."
+        "contents": "%view.welcome%"
       }
     ],
     "commands": [
       {
         "command": "dotGitExplorer.refresh",
-        "title": "Refresh",
+        "title": "%command.refresh%",
         "category": "Dot Git Explorer",
         "icon": "$(refresh)"
       },
       {
         "command": "dotGitExplorer.revealInOS",
-        "title": "Reveal in File Explorer",
+        "title": "%command.revealInOS%",
         "category": "Dot Git Explorer"
       },
       {
         "command": "dotGitExplorer.copyPath",
-        "title": "Copy Path",
+        "title": "%command.copyPath%",
         "category": "Dot Git Explorer"
       },
       {
         "command": "dotGitExplorer.openRaw",
-        "title": "Open Raw File",
+        "title": "%command.openRaw%",
         "category": "Dot Git Explorer"
       },
       {
         "command": "dotGitExplorer.followLink",
-        "title": "Follow Link",
+        "title": "%command.followLink%",
         "category": "Dot Git Explorer"
       },
       {
         "command": "dotGitExplorer.openDecoded",
-        "title": "Open Decoded View",
+        "title": "%command.openDecoded%",
         "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.selectLanguage",
+        "title": "%command.selectLanguage%",
+        "category": "Dot Git Explorer",
+        "icon": "$(globe)"
       }
     ],
     "menus": {
@@ -77,6 +83,11 @@
           "command": "dotGitExplorer.refresh",
           "when": "view == dotGitExplorer || view == dotGitObjects",
           "group": "navigation"
+        },
+        {
+          "command": "dotGitExplorer.selectLanguage",
+          "when": "view == dotGitExplorer || view == dotGitObjects",
+          "group": "navigation@9"
         }
       ],
       "view/item/context": [
@@ -123,6 +134,26 @@
           "when": "false"
         }
       ]
+    },
+    "configuration": {
+      "title": "Dot Git Explorer",
+      "properties": {
+        "dotGitExplorer.language": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "en",
+            "ja"
+          ],
+          "default": "auto",
+          "enumDescriptions": [
+            "%config.language.auto%",
+            "%config.language.en%",
+            "%config.language.ja%"
+          ],
+          "description": "%config.language%"
+        }
+      }
     }
   },
   "scripts": {

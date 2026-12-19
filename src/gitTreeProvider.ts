@@ -1,3 +1,4 @@
+import { T } from './git/i18n';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import {
@@ -86,7 +87,7 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
       uri,
       expandable ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None,
     );
-    item.description = node.fullPath === node.gitDir ? 'submodule git dir' : describeEntry(node.relPath);
+    item.description = node.fullPath === node.gitDir ? T`submodule git dir` : describeEntry(node.relPath);
     item.tooltip = node.fullPath;
     item.contextValue = node.isDirectory ? 'gitEntry.dir' : 'gitEntry.file';
 
@@ -149,7 +150,7 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
         // Shown decoded with where it leads (the Git objects view walks commit -> tree -> blob).
         item.contextValue = 'gitEntry.file.ref';
         if (node.link?.kind === 'symref') {
-          item.description = `→ ${node.link.shown}${node.link.target ? '' : '  (no commit yet)'}`;
+          item.description = `→ ${node.link.shown}${node.link.target ? '' : T`  (no commit yet)`}`;
           item.contextValue = 'gitEntry.file.ref.link';
         }
         item.command = {
@@ -205,10 +206,10 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
   private linkItem(node: GitNode, link: FileLink): vscode.TreeItem {
     const uri = vscode.Uri.file(node.fullPath);
     const item = new vscode.TreeItem(uri, vscode.TreeItemCollapsibleState.None);
-    const what = link.kind === 'symlink' ? 'symbolic link' : describeEntry(node.relPath) ?? 'path';
-    item.description = `→ ${link.shown}${link.target ? '' : '  (missing)'}`;
-    item.tooltip = `${node.fullPath}\n${what} → ${link.target ?? `${link.shown} (does not exist)`}` +
-      (link.kind === 'path' ? '\nRight-click → Open Decoded View to see the file itself.' : '');
+    const what = link.kind === 'symlink' ? T`symbolic link` : describeEntry(node.relPath) ?? T`path`;
+    item.description = `→ ${link.shown}${link.target ? '' : T`  (missing)`}`;
+    item.tooltip = `${node.fullPath}\n${what} → ${link.target ?? T`${link.shown} (does not exist)`}` +
+      (link.kind === 'path' ? T`\nRight-click → Open Decoded View to see the file itself.` : '');
     item.iconPath = new vscode.ThemeIcon(link.target ? 'link' : 'warning');
     item.contextValue = link.kind === 'path' ? 'gitEntry.file.text.link' : 'gitEntry.link';
     if (link.target) {

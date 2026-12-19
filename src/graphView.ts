@@ -1,3 +1,4 @@
+import { T } from './git/i18n';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -40,7 +41,7 @@ export class GraphViewProvider implements vscode.TextDocumentContentProvider {
       }
       return formatCommitGraph(g, { baseOids });
     } catch (err) {
-      return `Could not decode ${filePath}\n\n${err instanceof Error ? err.message : String(err)}\n`;
+      return T`Could not decode ${filePath}\n\n${err instanceof Error ? err.message : String(err)}\n`;
     }
   }
 }

@@ -1,6 +1,7 @@
 // Find the .idx or multi-pack-index that a .rev / .bitmap file belongs to, so their positions
 // can be named. No VS Code dependency.
 
+import { T } from './i18n';
 import * as fs from 'fs';
 import * as path from 'path';
 import { parseMultiPackIndex } from './multiPackIndex';
@@ -59,11 +60,11 @@ export async function loadPackContext(filePath: string, hashLength = 20): Promis
     packIds: m.objects.map((o) => o.packId),
     packNames: m.packNames.map((p) => p.name),
     packOrderOids: [],
-    indexName: 'the multi-pack-index',
+    indexName: T`the multi-pack-index`,
     checksum: m.checksum,
   };
   if (m.checksum !== midxMatch[1]) {
-    ctx.note = `the multi-pack-index checksum is ${m.checksum}, but this file is named for ${midxMatch[1]}`;
+    ctx.note = T`the multi-pack-index checksum is ${m.checksum}, but this file is named for ${midxMatch[1]}`;
   }
   // Pseudo-pack order: from the RIDX chunk, else from the .rev file, else sorted by (pack, offset).
   let order = m.reverseIndex;
@@ -72,7 +73,7 @@ export async function loadPackContext(filePath: string, hashLength = 20): Promis
       order = parseRevIndex(await fs.promises.readFile(path.join(dir, `multi-pack-index-${midxMatch[1]}.rev`))).positions;
     } catch {
       order = m.objects.map((o, i) => ({ o, i })).sort((a, b) => a.o.packId - b.o.packId || a.o.offset - b.o.offset).map((x) => x.i);
-      ctx.note = (ctx.note ? ctx.note + '; ' : '') + 'pack order guessed as (pack id, offset): no RIDX chunk or .rev file';
+      ctx.note = (ctx.note ? ctx.note + '; ' : '') + T`pack order guessed as (pack id, offset): no RIDX chunk or .rev file`;
     }
   }
   ctx.packOrderOids = order.map((i) => ctx.oids[i]);
