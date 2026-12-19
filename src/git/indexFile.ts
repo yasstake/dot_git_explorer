@@ -358,24 +358,44 @@ export function formatIndex(idx: GitIndex): string {
   const L: string[] = [];
   const at = (off: number) => `@${hex(off, 8)}`;
 
+  const rule = '='.repeat(78);
   L.push('# Git index (.git/index) — decoded view');
-  L.push('# Every value below is read from the file as-is; text in (parentheses) is an interpretation.');
+  L.push('# This view has two parts:');
+  L.push('#   PART 1  SUMMARY      a short table made by this viewer (not stored in the file this way)');
+  L.push('#   PART 2  FILE LAYOUT  every byte region of the file, in file order, with all fields');
+  L.push('# PART 1 repeats a few fields of PART 2 for a quick look; it adds no data of its own.');
   L.push('');
-  L.push(`## Header  ${at(0)}, 12 bytes`);
+
+  L.push(rule);
+  L.push('PART 1  SUMMARY  (made by this viewer, one line per entry; details: see [n] in PART 2)');
+  L.push(rule);
+  L.push(`version ${idx.version}, ${idx.entryCount} entries, ${idx.extensions.length} extension(s)` +
+    (idx.extensions.length ? ` [${idx.extensions.map((x) => x.signature).join(', ')}]` : '') +
+    `, checksum ${idx.checksumOk ? 'OK' : 'NOT OK'}`);
+  L.push('');
+  L.push('#   [n]  mode   object                                   stage  path');
+  L.push('#        (same columns as `git ls-files --stage`)');
+  idx.entries.forEach((e, i) => {
+    L.push(`${`[${i}]`.padStart(5)}  ${e.mode.toString(8).padStart(6, '0')} ${e.oid} ${e.stage}      ${e.path}`);
+  });
+  L.push('');
+  L.push('');
+
+  L.push(rule);
+  L.push('PART 2  FILE LAYOUT  (everything stored in the file, in byte order)');
+  L.push('#   @0x... = byte offset from the start of the file');
+  L.push('#   text in (parentheses) is an interpretation; everything else is the stored value');
+  L.push(rule);
+  L.push('');
+  L.push(`## 1. Header  ${at(0)}, 12 bytes`);
   L.push(`signature    ${idx.signature}`);
   L.push(`version      ${idx.version}`);
   L.push(`entries      ${idx.entryCount}`);
-  L.push(`file size    ${idx.fileSize} bytes`);
+  L.push(`(file size   ${idx.fileSize} bytes — not stored, size of the whole file)`);
   L.push('');
 
-  L.push(`## Entries (${idx.entries.length})`);
+  L.push(`## 2. Entries (${idx.entries.length})  ${at(12)}`);
   L.push('');
-  L.push('# Summary: <mode> <object name> <stage>\t<path>   (same layout as `git ls-files --stage`)');
-  for (const e of idx.entries) {
-    L.push(`${e.mode.toString(8).padStart(6, '0')} ${e.oid} ${e.stage}\t${e.path}`);
-  }
-  L.push('');
-
   idx.entries.forEach((e, i) => {
     L.push(`### [${i}] ${e.path}  ${at(e.offset)}, ${e.length} bytes`);
     L.push(`ctime        ${describeTime(e.ctimeSec, e.ctimeNsec)}`);
@@ -404,7 +424,7 @@ export function formatIndex(idx: GitIndex): string {
     L.push('');
   });
 
-  L.push(`## Extensions (${idx.extensions.length})`);
+  L.push(`## 3. Extensions (${idx.extensions.length})`);
   L.push('');
   for (const x of idx.extensions) {
     const name = EXTENSION_NAMES[x.signature];
@@ -434,7 +454,7 @@ export function formatIndex(idx: GitIndex): string {
     L.push('');
   }
 
-  L.push(`## Checksum  ${at(idx.fileSize - idx.hashLength)}, ${idx.hashLength} bytes`);
+  L.push(`## 4. Checksum  ${at(idx.fileSize - idx.hashLength)}, ${idx.hashLength} bytes`);
   L.push(`stored       ${idx.checksum}`);
   L.push(`computed     ${idx.computedChecksum}  (${idx.hashLength === 32 ? 'SHA-256' : 'SHA-1'} of all preceding bytes)`);
   if (idx.checksumOk) {
