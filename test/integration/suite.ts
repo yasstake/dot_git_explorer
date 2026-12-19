@@ -55,6 +55,16 @@ export async function run(): Promise<void> {
       assert.match(t, /PART 2  FILE LAYOUT/);
       assert.match(t, new RegExp(commitOid));
     }
+    if (node.relPath.endsWith('.pack')) {
+      // The pack node also expands to the objects stored in it; each opens its entry view.
+      assert.equal(it.collapsibleState, vscode.TreeItemCollapsibleState.Collapsed);
+      const children = await provider.getChildren(node);
+      const commitChild = children.find((c) => c.packEntry?.oid === commitOid)!;
+      assert.ok(commitChild, 'commit not listed under the pack');
+      const ci = provider.getTreeItem(commitChild);
+      await vscode.commands.executeCommand(ci.command!.command, ...(ci.command!.arguments ?? []));
+      assert.match(vscode.window.activeTextEditor?.document.getText() ?? '', /PART 2  ENTRY LAYOUT/);
+    }
   }
   console.log('integration test passed');
 }

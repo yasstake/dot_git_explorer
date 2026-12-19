@@ -168,6 +168,31 @@ test('every packed object resolves to what git cat-file returns', async () => {
   }
 });
 
+test('PackReader.listEntries: headers of every entry in file order, without decompressing', async () => {
+  const packPath = onlyPack(repo);
+  const expected = verifyPack(packPath.replace(/\.pack$/, '.idx'));
+  const reader = await PackReader.open(packPath);
+  try {
+    const entries = await reader.listEntries();
+    assert.equal(entries.length, expected.size);
+    const offsets = entries.map((e) => e.offset);
+    assert.deepEqual(offsets, [...offsets].sort((a, b) => a - b));
+    for (const e of entries) {
+      const v = expected.get(e.oid!)!;
+      assert.equal(e.offset, v.offset);
+      assert.equal(e.end - e.offset, v.inPack);
+      if (e.typeCode === 6) {
+        assert.equal(reader.oidAt(e.baseOffset!), v.base);
+      } else {
+        assert.equal(e.typeName, v.type);
+        assert.equal(e.size, v.size);
+      }
+    }
+  } finally {
+    reader.close();
+  }
+});
+
 test('entry view: delta instructions, rebuilt object kept apart, id check', async () => {
   const packPath = onlyPack(repo);
   const p = parsePack(fs.readFileSync(packPath), parsePackIndex(fs.readFileSync(packPath.replace(/\.pack$/, '.idx'))));

@@ -420,6 +420,28 @@ export class PackReader {
     };
   }
 
+  /** Read only the header of the entry at `offset` (no decompression). */
+  async readHeader(offset: number): Promise<PackEntryHeader & { end: number; oid?: string }> {
+    const end = this.ends.get(offset);
+    if (end === undefined) {
+      throw new PackParseError(`no entry starts at offset ${offset} in ${path.basename(this.packPath)}`);
+    }
+    const buf = Buffer.alloc(Math.min(end - offset, 16 + this.hashLength));
+    await new Promise<void>((res, rej) =>
+      fs.read(this.fd, buf, 0, buf.length, offset, (err) => (err ? rej(err) : res())));
+    return { ...parseEntryHeader(buf, 0, this.hashLength, offset), end, oid: this.oidAt(offset) };
+  }
+
+  /** Headers of all entries, in file order. */
+  async listEntries(): Promise<(PackEntryHeader & { end: number; oid?: string })[]> {
+    const offsets = [...this.idx.packOffsets].sort((a, b) => a - b);
+    const out = [];
+    for (const off of offsets) {
+      out.push(await this.readHeader(off));
+    }
+    return out;
+  }
+
   /** Read the object at `offset`, applying deltas down to the base. */
   async resolve(offset: number): Promise<ResolvedObject> {
     const chain: ResolvedObject['chain'] = [];

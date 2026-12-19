@@ -24,7 +24,8 @@ A VS Code extension that shows the contents of your workspace's `.git` directory
   CRC-32s, offsets, large offsets and both checksums.
 - Click a packfile (`objects/pack/*.pack`) to see the header, every entry in file order
   (header bytes, stored type, size, ofs-delta / ref-delta base, compressed length, object id,
-  CRC check) and the checksum.
+  CRC check) and the checksum. The pack node can also be expanded in the tree: its children
+  are the objects stored in it (in file order), and clicking one opens that entry.
 - Click an object id in any of these views to open that object, loose or packed. A packed
   entry shows its header bits, delta base, zlib fields and decompressed data (delta
   copy/insert instructions for deltas); for deltas the object rebuilt by applying the delta
