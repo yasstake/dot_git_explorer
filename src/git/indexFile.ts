@@ -1,0 +1,469 @@
+// Decode the binary `.git/index` file (the staging area / "dircache") into plain data,
+// and render it as text without hiding or changing any field.
+// No VS Code dependency.
+//
+// Format reference: https://git-scm.com/docs/index-format
+
+import { createHash } from 'crypto';
+
+export interface IndexEntry {
+  /** Byte offset of the entry from the start of the file. */
+  offset: number;
+  /** Byte length of the entry, including padding. */
+  length: number;
+  ctimeSec: number;
+  ctimeNsec: number;
+  mtimeSec: number;
+  mtimeNsec: number;
+  dev: number;
+  ino: number;
+  /** Raw 32-bit mode (object type bits + unix permission bits). */
+  mode: number;
+  uid: number;
+  gid: number;
+  /** File size on disk, truncated to 32 bits. */
+  size: number;
+  oid: string;
+  /** Raw 16-bit flags field. */
+  flags: number;
+  assumeValid: boolean;
+  extended: boolean;
+  /** 0 = normal, 1 = base, 2 = ours, 3 = theirs (merge conflicts). */
+  stage: number;
+  /** Name length stored in the flags (0xFFF means "4095 or more"). */
+  nameLength: number;
+  /** Raw 16-bit extended flags (version 3+ and only when `extended`). */
+  extendedFlags?: number;
+  skipWorktree: boolean;
+  intentToAdd: boolean;
+  /** Version 4 only: number of bytes removed from the previous path. */
+  prefixStrip?: number;
+  /** Version 4 only: the suffix actually stored in the file. */
+  storedSuffix?: string;
+  path: string;
+}
+
+export interface TreeCacheEntry {
+  path: string;
+  /** -1 means the entry is invalidated (no oid stored). */
+  entryCount: number;
+  subtreeCount: number;
+  oid?: string;
+}
+
+export interface ResolveUndoEntry {
+  path: string;
+  /** Octal mode strings for stages 1, 2, 3 ("0" = missing). */
+  modes: [string, string, string];
+  oids: [string | undefined, string | undefined, string | undefined];
+}
+
+export interface IndexExtension {
+  offset: number;
+  signature: string;
+  size: number;
+  /** Optional extensions start with an uppercase letter and may be ignored by git. */
+  optional: boolean;
+  data: Buffer;
+  tree?: TreeCacheEntry[];
+  resolveUndo?: ResolveUndoEntry[];
+  /** EOIE: offset of the end of entries. */
+  endOfIndexOffset?: number;
+  endOfIndexHash?: string;
+  /** Set when a known extension could not be decoded; the raw data is still shown. */
+  decodeError?: string;
+}
+
+export interface GitIndex {
+  fileSize: number;
+  signature: string;
+  version: number;
+  entryCount: number;
+  hashLength: number;
+  entries: IndexEntry[];
+  extensions: IndexExtension[];
+  checksum: string;
+  computedChecksum: string;
+  checksumOk: boolean;
+}
+
+export class IndexParseError extends Error {}
+
+/** Read the variable-width offset integer used by index v4 (same encoding as OFS_DELTA). */
+function readVarint(buf: Buffer, pos: number): { value: number; next: number } {
+  let c = buf[pos++];
+  let value = c & 0x7f;
+  while (c & 0x80) {
+    if (pos >= buf.length) {
+      throw new IndexParseError('truncated varint');
+    }
+    c = buf[pos++];
+    value = ((value + 1) * 128) + (c & 0x7f);
+  }
+  return { value, next: pos };
+}
+
+function need(buf: Buffer, pos: number, n: number, what: string): void {
+  if (pos + n > buf.length) {
+    throw new IndexParseError(`unexpected end of file while reading ${what} at offset ${pos}`);
+  }
+}
+
+/**
+ * Parse an index file.
+ * @param hashLength 20 for SHA-1 repositories (default), 32 for SHA-256.
+ */
+export function parseIndex(buf: Buffer, hashLength = 20): GitIndex {
+  need(buf, 0, 12 + hashLength, 'header');
+  const signature = buf.toString('latin1', 0, 4);
+  if (signature !== 'DIRC') {
+    throw new IndexParseError(`not an index file: signature is "${signature}", expected "DIRC"`);
+  }
+  const version = buf.readUInt32BE(4);
+  if (version < 2 || version > 4) {
+    throw new IndexParseError(`unsupported index version ${version}`);
+  }
+  const entryCount = buf.readUInt32BE(8);
+  const end = buf.length - hashLength;
+
+  const entries: IndexEntry[] = [];
+  let pos = 12;
+  let prevPath = '';
+  for (let i = 0; i < entryCount; i++) {
+    const start = pos;
+    need(buf, pos, 40 + hashLength + 2, `entry #${i}`);
+    const u32 = (k: number) => buf.readUInt32BE(start + k * 4);
+    const ctimeSec = u32(0), ctimeNsec = u32(1), mtimeSec = u32(2), mtimeNsec = u32(3);
+    const dev = u32(4), ino = u32(5), mode = u32(6), uid = u32(7), gid = u32(8), size = u32(9);
+    pos += 40;
+    const oid = buf.toString('hex', pos, pos + hashLength);
+    pos += hashLength;
+    const flags = buf.readUInt16BE(pos);
+    pos += 2;
+    const extended = (flags & 0x4000) !== 0;
+    let extendedFlags: number | undefined;
+    if (extended) {
+      if (version < 3) {
+        throw new IndexParseError(`entry #${i} has the extended flag set in a version ${version} index`);
+      }
+      need(buf, pos, 2, `extended flags of entry #${i}`);
+      extendedFlags = buf.readUInt16BE(pos);
+      pos += 2;
+    }
+
+    let entryPath: string;
+    let prefixStrip: number | undefined;
+    let storedSuffix: string | undefined;
+    if (version === 4) {
+      const v = readVarint(buf, pos);
+      prefixStrip = v.value;
+      pos = v.next;
+      const nul = buf.indexOf(0, pos);
+      if (nul < 0 || nul >= end) {
+        throw new IndexParseError(`unterminated path in entry #${i}`);
+      }
+      storedSuffix = buf.toString('utf8', pos, nul);
+      const prev = Buffer.from(prevPath, 'utf8');
+      if (prefixStrip > prev.length) {
+        throw new IndexParseError(`entry #${i} strips ${prefixStrip} bytes from a ${prev.length}-byte path`);
+      }
+      entryPath = Buffer.concat([prev.subarray(0, prev.length - prefixStrip), buf.subarray(pos, nul)]).toString('utf8');
+      pos = nul + 1;
+    } else {
+      const nul = buf.indexOf(0, pos);
+      if (nul < 0 || nul >= end) {
+        throw new IndexParseError(`unterminated path in entry #${i}`);
+      }
+      entryPath = buf.toString('utf8', pos, nul);
+      // 1-8 NUL bytes so that the entry length is a multiple of 8.
+      const len = nul - start;
+      pos = start + ((len + 8) & ~7);
+    }
+    prevPath = entryPath;
+
+    entries.push({
+      offset: start,
+      length: pos - start,
+      ctimeSec, ctimeNsec, mtimeSec, mtimeNsec, dev, ino, mode, uid, gid, size, oid,
+      flags,
+      assumeValid: (flags & 0x8000) !== 0,
+      extended,
+      stage: (flags >> 12) & 0x3,
+      nameLength: flags & 0xfff,
+      extendedFlags,
+      skipWorktree: extendedFlags !== undefined && (extendedFlags & 0x4000) !== 0,
+      intentToAdd: extendedFlags !== undefined && (extendedFlags & 0x2000) !== 0,
+      prefixStrip,
+      storedSuffix,
+      path: entryPath,
+    });
+  }
+
+  const extensions: IndexExtension[] = [];
+  while (pos + 8 <= end) {
+    const offset = pos;
+    const sig = buf.toString('latin1', pos, pos + 4);
+    const size = buf.readUInt32BE(pos + 4);
+    pos += 8;
+    need(buf, pos, size, `extension "${sig}"`);
+    if (pos + size > end) {
+      throw new IndexParseError(`extension "${sig}" runs into the trailing checksum`);
+    }
+    const data = buf.subarray(pos, pos + size);
+    pos += size;
+    const ext: IndexExtension = { offset, signature: sig, size, optional: sig[0] >= 'A' && sig[0] <= 'Z', data };
+    try {
+      if (sig === 'TREE') {
+        ext.tree = parseTreeExtension(data, hashLength);
+      } else if (sig === 'REUC') {
+        ext.resolveUndo = parseResolveUndo(data, hashLength);
+      } else if (sig === 'EOIE' && data.length >= 4) {
+        ext.endOfIndexOffset = data.readUInt32BE(0);
+        ext.endOfIndexHash = data.toString('hex', 4);
+      }
+    } catch (err) {
+      ext.decodeError = String(err instanceof Error ? err.message : err);
+    }
+    extensions.push(ext);
+  }
+  if (pos !== end) {
+    throw new IndexParseError(`${end - pos} unexpected byte(s) before the trailing checksum at offset ${pos}`);
+  }
+
+  const checksum = buf.toString('hex', end);
+  const algo = hashLength === 32 ? 'sha256' : 'sha1';
+  const computedChecksum = createHash(algo).update(buf.subarray(0, end)).digest('hex');
+  return {
+    fileSize: buf.length,
+    signature,
+    version,
+    entryCount,
+    hashLength,
+    entries,
+    extensions,
+    checksum,
+    computedChecksum,
+    // git may write an all-zero checksum when index.skipHash is enabled.
+    checksumOk: checksum === computedChecksum,
+  };
+}
+
+function parseTreeExtension(data: Buffer, hashLength: number): TreeCacheEntry[] {
+  const out: TreeCacheEntry[] = [];
+  let pos = 0;
+  while (pos < data.length) {
+    const nul = data.indexOf(0, pos);
+    if (nul < 0) throw new Error('TREE: unterminated path');
+    const p = data.toString('utf8', pos, nul);
+    pos = nul + 1;
+    const nl = data.indexOf(0x0a, pos);
+    if (nl < 0) throw new Error('TREE: missing newline');
+    const [countStr, subStr] = data.toString('latin1', pos, nl).split(' ');
+    pos = nl + 1;
+    const entryCount = Number(countStr);
+    const subtreeCount = Number(subStr);
+    let oid: string | undefined;
+    if (entryCount >= 0) {
+      if (pos + hashLength > data.length) throw new Error('TREE: truncated object name');
+      oid = data.toString('hex', pos, pos + hashLength);
+      pos += hashLength;
+    }
+    out.push({ path: p, entryCount, subtreeCount, oid });
+  }
+  return out;
+}
+
+function parseResolveUndo(data: Buffer, hashLength: number): ResolveUndoEntry[] {
+  const out: ResolveUndoEntry[] = [];
+  let pos = 0;
+  const cstr = () => {
+    const nul = data.indexOf(0, pos);
+    if (nul < 0) throw new Error('REUC: unterminated string');
+    const s = data.toString('utf8', pos, nul);
+    pos = nul + 1;
+    return s;
+  };
+  while (pos < data.length) {
+    const p = cstr();
+    const modes = [cstr(), cstr(), cstr()] as [string, string, string];
+    const oids = modes.map((m) => {
+      if (parseInt(m, 8) === 0) return undefined;
+      if (pos + hashLength > data.length) throw new Error('REUC: truncated object name');
+      const oid = data.toString('hex', pos, pos + hashLength);
+      pos += hashLength;
+      return oid;
+    }) as [string | undefined, string | undefined, string | undefined];
+    out.push({ path: p, modes, oids });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Text rendering
+
+const EXTENSION_NAMES: Record<string, string> = {
+  TREE: 'cache tree',
+  REUC: 'resolve undo',
+  link: 'split index',
+  UNTR: 'untracked cache',
+  FSMN: 'file system monitor cache',
+  EOIE: 'end of index entry',
+  IEOT: 'index entry offset table',
+  sdir: 'sparse directory entries',
+};
+
+const STAGE_NAMES = ['0 (normal)', '1 (base)', '2 (ours)', '3 (theirs)'];
+
+function hex(n: number, width: number): string {
+  return '0x' + n.toString(16).padStart(width, '0');
+}
+
+function describeMode(mode: number): string {
+  const octal = mode.toString(8).padStart(6, '0');
+  const type = (mode >> 12) & 0xf;
+  const kind =
+    type === 0b1000 ? ((mode & 0o111) ? 'regular file, executable' : 'regular file') :
+    type === 0b1010 ? 'symbolic link' :
+    type === 0b1110 ? 'gitlink (submodule)' :
+    'unknown type';
+  return `${octal} (${kind})`;
+}
+
+function describeTime(sec: number, nsec: number): string {
+  const iso = sec === 0 && nsec === 0 ? 'unset' : new Date(sec * 1000).toISOString().replace('.000Z', 'Z');
+  return `${sec}.${String(nsec).padStart(9, '0')}  (${iso})`;
+}
+
+function yesNo(b: boolean): string {
+  return b ? 'yes' : 'no';
+}
+
+function hexdumpLines(buf: Buffer, baseOffset: number, max = 4096): string[] {
+  const out: string[] = [];
+  const shown = buf.subarray(0, max);
+  for (let i = 0; i < shown.length; i += 16) {
+    const chunk = shown.subarray(i, i + 16);
+    const hexStr = [...chunk].map((b) => b.toString(16).padStart(2, '0')).join(' ');
+    const ascii = [...chunk].map((b) => (b >= 0x20 && b < 0x7f ? String.fromCharCode(b) : '.')).join('');
+    out.push(`    ${(baseOffset + i).toString(16).padStart(8, '0')}  ${hexStr.padEnd(47)}  ${ascii}`);
+  }
+  if (buf.length > max) {
+    out.push(`    ... (${buf.length - max} more bytes)`);
+  }
+  return out;
+}
+
+/** Render a parsed index as text. Every field stored in the file is shown. */
+export function formatIndex(idx: GitIndex): string {
+  const L: string[] = [];
+  const at = (off: number) => `@${hex(off, 8)}`;
+
+  const rule = '='.repeat(78);
+  L.push('# Git index (.git/index) — decoded view');
+  L.push('# This view has two parts:');
+  L.push('#   PART 1  SUMMARY      a short table made by this viewer (not stored in the file this way)');
+  L.push('#   PART 2  FILE LAYOUT  every byte region of the file, in file order, with all fields');
+  L.push('# PART 1 repeats a few fields of PART 2 for a quick look; it adds no data of its own.');
+  L.push('');
+
+  L.push(rule);
+  L.push('PART 1  SUMMARY  (made by this viewer, one line per entry; details: see [n] in PART 2)');
+  L.push(rule);
+  L.push(`version ${idx.version}, ${idx.entryCount} entries, ${idx.extensions.length} extension(s)` +
+    (idx.extensions.length ? ` [${idx.extensions.map((x) => x.signature).join(', ')}]` : '') +
+    `, checksum ${idx.checksumOk ? 'OK' : 'NOT OK'}`);
+  L.push('');
+  L.push('#   [n]  mode   object                                   stage  path');
+  L.push('#        (same columns as `git ls-files --stage`)');
+  idx.entries.forEach((e, i) => {
+    L.push(`${`[${i}]`.padStart(5)}  ${e.mode.toString(8).padStart(6, '0')} ${e.oid} ${e.stage}      ${e.path}`);
+  });
+  L.push('');
+  L.push('');
+
+  L.push(rule);
+  L.push('PART 2  FILE LAYOUT  (everything stored in the file, in byte order)');
+  L.push('#   @0x... = byte offset from the start of the file');
+  L.push('#   text in (parentheses) is an interpretation; everything else is the stored value');
+  L.push(rule);
+  L.push('');
+  L.push(`## 1. Header  ${at(0)}, 12 bytes`);
+  L.push(`signature    ${idx.signature}`);
+  L.push(`version      ${idx.version}`);
+  L.push(`entries      ${idx.entryCount}`);
+  L.push(`(file size   ${idx.fileSize} bytes — not stored, size of the whole file)`);
+  L.push('');
+
+  L.push(`## 2. Entries (${idx.entries.length})  ${at(12)}`);
+  L.push('');
+  idx.entries.forEach((e, i) => {
+    L.push(`### [${i}] ${e.path}  ${at(e.offset)}, ${e.length} bytes`);
+    L.push(`ctime        ${describeTime(e.ctimeSec, e.ctimeNsec)}`);
+    L.push(`mtime        ${describeTime(e.mtimeSec, e.mtimeNsec)}`);
+    L.push(`dev          ${e.dev}`);
+    L.push(`ino          ${e.ino}`);
+    L.push(`mode         ${describeMode(e.mode)}`);
+    L.push(`uid          ${e.uid}`);
+    L.push(`gid          ${e.gid}`);
+    L.push(`size         ${e.size}`);
+    L.push(`object       ${e.oid}`);
+    L.push(`flags        ${hex(e.flags, 4)}`);
+    L.push(`  assume-valid   ${yesNo(e.assumeValid)}`);
+    L.push(`  extended       ${yesNo(e.extended)}`);
+    L.push(`  stage          ${STAGE_NAMES[e.stage]}`);
+    L.push(`  name length    ${e.nameLength}${e.nameLength === 0xfff ? ' (4095 or longer)' : ''}`);
+    if (e.extendedFlags !== undefined) {
+      L.push(`extended flags ${hex(e.extendedFlags, 4)}`);
+      L.push(`  skip-worktree  ${yesNo(e.skipWorktree)}`);
+      L.push(`  intent-to-add  ${yesNo(e.intentToAdd)}`);
+    }
+    if (e.prefixStrip !== undefined) {
+      L.push(`path prefix  strip ${e.prefixStrip} byte(s) from previous path, then append "${e.storedSuffix}"`);
+    }
+    L.push(`path         ${e.path}`);
+    L.push('');
+  });
+
+  L.push(`## 3. Extensions (${idx.extensions.length})`);
+  L.push('');
+  for (const x of idx.extensions) {
+    const name = EXTENSION_NAMES[x.signature];
+    L.push(`### ${x.signature}${name ? ` — ${name}` : ''}  ${at(x.offset)}, ${x.size} bytes of data${x.optional ? ' (optional)' : ''}`);
+    if (x.decodeError) {
+      L.push(`(could not decode: ${x.decodeError})`);
+    }
+    if (x.tree) {
+      L.push('# <path>  entries=<index entries covered>  subtrees=<n>  <tree object>');
+      for (const t of x.tree) {
+        const p = t.path === '' ? '(root)' : t.path;
+        const oid = t.oid ?? '(invalidated)';
+        L.push(`${p.padEnd(24)} entries=${String(t.entryCount).padEnd(4)} subtrees=${String(t.subtreeCount).padEnd(3)} ${oid}`);
+      }
+    } else if (x.resolveUndo) {
+      for (const r of x.resolveUndo) {
+        L.push(`path ${r.path}`);
+        r.modes.forEach((m, s) => L.push(`  stage ${s + 1}  mode ${m.padStart(6)}  ${r.oids[s] ?? '-'}`));
+      }
+    } else if (x.endOfIndexOffset !== undefined) {
+      L.push(`end of entries offset  ${x.endOfIndexOffset} (${hex(x.endOfIndexOffset, 8)})`);
+      L.push(`extensions hash        ${x.endOfIndexHash}`);
+    } else {
+      L.push('(raw data)');
+      L.push(...hexdumpLines(x.data, x.offset + 8));
+    }
+    L.push('');
+  }
+
+  L.push(`## 4. Checksum  ${at(idx.fileSize - idx.hashLength)}, ${idx.hashLength} bytes`);
+  L.push(`stored       ${idx.checksum}`);
+  L.push(`computed     ${idx.computedChecksum}  (${idx.hashLength === 32 ? 'SHA-256' : 'SHA-1'} of all preceding bytes)`);
+  if (idx.checksumOk) {
+    L.push('result       OK');
+  } else if (/^0+$/.test(idx.checksum)) {
+    L.push('result       not stored (all zeros; index.skipHash is probably enabled)');
+  } else {
+    L.push('result       MISMATCH');
+  }
+  L.push('');
+  return L.join('\n');
+}

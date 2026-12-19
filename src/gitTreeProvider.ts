@@ -1,6 +1,7 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { describeEntry, isKnownBinary, listDir, resolveGitDir } from './gitDir';
+import { describeEntry, isIndexFile, isKnownBinary, listDir, resolveGitDir } from './gitDir';
+import { IndexViewProvider } from './indexView';
 
 /** A node in the tree: either a repository root (one per workspace folder) or a path under it. */
 export class GitNode {
@@ -62,7 +63,16 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
     item.contextValue = node.isDirectory ? 'gitEntry.dir' : 'gitEntry.file';
 
     if (!node.isDirectory) {
-      if (isKnownBinary(node.relPath)) {
+      if (isIndexFile(node.relPath)) {
+        // Show the binary index decoded as text; the raw file is still available from the context menu.
+        item.command = {
+          command: 'vscode.open',
+          title: 'Open Decoded Index',
+          arguments: [IndexViewProvider.uriFor(node.fullPath, node.gitDir), { preview: true }],
+        };
+        item.iconPath = new vscode.ThemeIcon('list-flat');
+        item.contextValue = 'gitEntry.file.index';
+      } else if (isKnownBinary(node.relPath)) {
         // Let VS Code pick a suitable editor (it offers "open anyway" / hex editor for binaries).
         item.command = { command: 'vscode.open', title: 'Open', arguments: [uri] };
         item.iconPath = new vscode.ThemeIcon('file-binary');

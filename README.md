@@ -9,6 +9,10 @@ A VS Code extension that shows the contents of your workspace's `.git` directory
 - Folder/file tree of the git directory, folders first.
 - Click a file to open it in the editor (binary files such as `index`, loose objects
   and packfiles are marked with a binary icon).
+- Click `index` to see the staging area decoded as text: header, every entry with all
+  of its fields (ctime/mtime, dev/ino, mode, uid/gid, size, object, flags, path) and byte
+  offsets, extensions (TREE, REUC, ... ; unknown ones as a hex dump) and the checksum
+  check. Versions 2, 3 and 4 are supported. Right-click → Open Raw File for the bytes.
 - Short hints next to well-known entries (`refs/heads` → local branches, etc.).
 - Works with worktrees and submodules (`.git` file containing `gitdir: ...`).
 - Multi-root workspaces: one root node per repository.

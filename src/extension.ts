@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { GitNode, GitTreeProvider } from './gitTreeProvider';
+import { INDEX_SCHEME, IndexViewProvider } from './indexView';
 
 export function activate(context: vscode.ExtensionContext): { provider: GitTreeProvider } {
   const provider = new GitTreeProvider();
@@ -31,8 +32,15 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
   };
   void rebuildWatchers();
 
+  const indexView = new IndexViewProvider();
+
   context.subscriptions.push(
     provider,
+    indexView,
+    vscode.workspace.registerTextDocumentContentProvider(INDEX_SCHEME, indexView),
+    vscode.commands.registerCommand('dotGitExplorer.openRaw', (node: GitNode) =>
+      vscode.commands.executeCommand('vscode.open', vscode.Uri.file(node.fullPath)),
+    ),
     view,
     { dispose: () => watchers.forEach((w) => w.dispose()) },
     { dispose: () => timer && clearTimeout(timer) },
