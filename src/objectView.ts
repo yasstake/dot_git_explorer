@@ -1,3 +1,4 @@
+import { T } from './git/i18n';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -42,7 +43,7 @@ export class ObjectViewProvider
         labels: buildRefLabels(refs),
       });
     } catch (err) {
-      return `Could not decode ${objectPath}\n\n${err instanceof Error ? err.message : String(err)}\n`;
+      return T`Could not decode ${objectPath}\n\n${err instanceof Error ? err.message : String(err)}\n`;
     }
   }
 

@@ -4,7 +4,8 @@
 // No VS Code dependency.
 //
 // Format reference: https://git-scm.com/docs/git-config#_configuration_file
-import { RAW_TEXT_INTRO, rawTextSection } from './rawText';
+import { T, tr } from './i18n';
+import { rawTextIntro, rawTextSection } from './rawText';
 
 export type ConfigEntryKind = 'section' | 'variable' | 'comment' | 'blank' | 'invalid';
 
@@ -116,11 +117,11 @@ export function parseConfig(buf: Buffer): ConfigFile {
           if (at() === 0x22) {
             pos++;
           } else {
-            notes.push('unterminated subsection quote');
+            notes.push(T`unterminated subsection quote`);
           }
           sub = Buffer.from(bytes).toString('utf8');
         } else {
-          notes.push('expected a quoted subsection name');
+          notes.push(T`expected a quoted subsection name`);
         }
       } else if (name.includes('.')) {
         oldStyle = true;
@@ -137,7 +138,7 @@ export function parseConfig(buf: Buffer): ConfigFile {
         push({ kind: 'section', offset: start, line: ln, end: pos, section: name, subsection: sub, oldStyle, notes: notes.length ? notes : undefined });
       } else {
         toEol();
-        push({ kind: 'invalid', offset: start, line: ln, end: pos, notes: ['bad section header (git refuses this file)'] });
+        push({ kind: 'invalid', offset: start, line: ln, end: pos, notes: [T`bad section header (git refuses this file)`] });
         section = undefined;
       }
       // The rest of the line may hold a variable or a comment; loop again without eating the newline.
@@ -179,14 +180,14 @@ export function parseConfig(buf: Buffer): ConfigFile {
         for (;;) {
           if (pos >= buf.length) {
             if (quote) {
-              notes.push('unterminated quote');
+              notes.push(T`unterminated quote`);
             }
             break;
           }
           const ch = at();
           if (ch === 0x0a) {
             if (quote) {
-              notes.push('newline inside quotes (git refuses this file)');
+              notes.push(T`newline inside quotes (git refuses this file)`);
             }
             break;
           }
@@ -215,7 +216,7 @@ export function parseConfig(buf: Buffer): ConfigFile {
             if (nx !== undefined && map[nx] !== undefined) {
               out.push(map[nx]);
             } else {
-              notes.push(`invalid escape "\\${nx === undefined ? '' : String.fromCharCode(nx)}" (git refuses this file)`);
+              notes.push(T`invalid escape "\\${nx === undefined ? '' : String.fromCharCode(nx)}" (git refuses this file)`);
             }
             continue;
           }
@@ -230,14 +231,14 @@ export function parseConfig(buf: Buffer): ConfigFile {
         value = Buffer.from(out).toString('utf8');
       } else if (pos < buf.length && at() !== 0x0a && at() !== 0x23 && at() !== 0x3b) {
         toEol();
-        push({ kind: 'invalid', offset: start, line: ln, end: pos, notes: ['expected "=" after the key (git refuses this file)'] });
+        push({ kind: 'invalid', offset: start, line: ln, end: pos, notes: [T`expected "=" after the key (git refuses this file)`] });
         eatNewline();
         continue;
       } else if (pos < buf.length && (at() === 0x23 || at() === 0x3b)) {
         trailingComment = pos;
       }
       if (section === undefined) {
-        notes.push('variable outside any section (git refuses this file)');
+        notes.push(T`variable outside any section (git refuses this file)`);
       }
       const end = trailingComment >= 0 ? trailingComment : pos;
       const fullKey = section === undefined ? undefined
@@ -253,7 +254,7 @@ export function parseConfig(buf: Buffer): ConfigFile {
     const start = pos;
     const ln = line;
     toEol();
-    push({ kind: 'invalid', offset: start, line: ln, end: pos, notes: ['not a section, variable or comment (git refuses this file)'] });
+    push({ kind: 'invalid', offset: start, line: ln, end: pos, notes: [T`not a section, variable or comment (git refuses this file)`] });
     eatNewline();
   }
   return { fileSize: buf.length, entries, source: buf };
@@ -314,7 +315,8 @@ const KNOWN_KEYS: [RegExp, string][] = [
 ];
 
 function explain(fullKey: string): string | undefined {
-  return KNOWN_KEYS.find(([re]) => re.test(fullKey))?.[1];
+  const text = KNOWN_KEYS.find(([re]) => re.test(fullKey))?.[1];
+  return text && tr(text);
 }
 
 function hex(n: number, width: number): string {
@@ -329,28 +331,28 @@ export function formatConfig(c: ConfigFile, opts: { name?: string; maxRows?: num
   const vars = c.entries.filter((e) => e.kind === 'variable' && e.fullKey);
   const problems = c.entries.filter((e) => e.kind === 'invalid' || e.notes?.length);
 
-  L.push(`# Git config file${opts.name ? ` (${opts.name})` : ''} — decoded view`);
-  L.push('# This view has three parts:');
-  L.push('#   PART 1  SUMMARY      the settings as `git config --list` shows them, with a short note on');
-  L.push('#                        well-known keys (made by this viewer; the notes are not in the file)');
-  L.push('#   PART 2  FILE LAYOUT  every entry of the file, in file order, split into its fields');
-  L.push(RAW_TEXT_INTRO);
+  L.push(T`# Git config file${opts.name ? ` (${opts.name})` : ''} — decoded view`);
+  L.push(T`# This view has three parts:`);
+  L.push(T`#   PART 1  SUMMARY      the settings as \`git config --list\` shows them, with a short note on`);
+  L.push(T`#                        well-known keys (made by this viewer; the notes are not in the file)`);
+  L.push(T`#   PART 2  FILE LAYOUT  every entry of the file, in file order, split into its fields`);
+  L.push(rawTextIntro());
   L.push('');
 
   L.push(rule);
-  L.push('PART 1  SUMMARY  (made by this viewer)');
+  L.push(T`PART 1  SUMMARY  (made by this viewer)`);
   L.push(rule);
-  L.push(`${vars.length} setting(s) in ${c.entries.filter((e) => e.kind === 'section').length} section header(s)` +
-    (problems.length ? `, ${problems.length} entr${problems.length === 1 ? 'y' : 'ies'} with problems (see PART 2)` : ''));
+  L.push(T`${vars.length} setting(s) in ${c.entries.filter((e) => e.kind === 'section').length} section header(s)` +
+    (problems.length ? T`, ${problems.length} entr${problems.length === 1 ? 'y' : T`ies`} with problems (see PART 2)` : ''));
   const counts = new Map<string, number>();
   for (const v of vars) {
     counts.set(v.fullKey!, (counts.get(v.fullKey!) ?? 0) + 1);
   }
   L.push('');
-  L.push('#   key = value   (lowercased section and key, subsection as written; like `git config --list`)');
+  L.push(T`#   key = value   (lowercased section and key, subsection as written; like \`git config --list\`)`);
   for (const v of vars.slice(0, max)) {
     const note = explain(v.fullKey!);
-    const multi = counts.get(v.fullKey!)! > 1 ? '  [set more than once: multi-valued, or the last one wins]' : '';
+    const multi = counts.get(v.fullKey!)! > 1 ? T`  [set more than once: multi-valued, or the last one wins]` : '';
     L.push(`${v.value === undefined ? v.fullKey : `${v.fullKey} = ${v.value}`}${multi}`);
     if (note) {
       L.push(`      (${note})`);
@@ -360,42 +362,42 @@ export function formatConfig(c: ConfigFile, opts: { name?: string; maxRows?: num
   L.push('');
 
   L.push(rule);
-  L.push('PART 2  FILE LAYOUT  (everything stored in the file, in byte order)');
-  L.push('#   @0x... = byte offset from the start of the file; L<n> = line number');
-  L.push('#   text in (parentheses) is an interpretation; everything else is the stored text');
+  L.push(T`PART 2  FILE LAYOUT  (everything stored in the file, in byte order)`);
+  L.push(T`#   @0x... = byte offset from the start of the file; L<n> = line number`);
+  L.push(T`#   text in (parentheses) is an interpretation; everything else is the stored text`);
   L.push(rule);
   L.push('');
   for (const e of c.entries.slice(0, max)) {
     const head = `${at(e.offset)} L${String(e.line).padEnd(4)} `;
     switch (e.kind) {
       case 'blank':
-        L.push(`${head}(blank line${e.raw ? `: ${JSON.stringify(e.raw)}` : ''})`);
+        L.push(T`${head}(blank line${e.raw ? `: ${JSON.stringify(e.raw)}` : ''})`);
         break;
       case 'comment':
-        L.push(`${head}${e.raw}   (comment)`);
+        L.push(T`${head}${e.raw}   (comment)`);
         break;
       case 'section':
-        L.push(`${head}${e.raw}   (section "${e.section!.toLowerCase()}"${e.subsection !== undefined ? `, subsection "${e.subsection}"` : ''}` +
-          `${e.oldStyle ? ', old "[a.b]" style: the subsection is lowercased' : ''})`);
+        L.push(T`${head}${e.raw}   (section "${e.section!.toLowerCase()}"${e.subsection !== undefined ? T`, subsection "${e.subsection}"` : ''}` +
+          `${e.oldStyle ? T`, old "[a.b]" style: the subsection is lowercased` : ''})`);
         break;
       case 'variable': {
         const shown = e.raw.includes('\n') ? JSON.stringify(e.raw) : e.raw;
-        const value = e.value === undefined ? 'no "=": the value is true'
-          : e.raw.slice(e.raw.indexOf('=') + 1).trim() === e.value ? '' : `value after unquoting: ${JSON.stringify(e.value)}`;
+        const value = e.value === undefined ? T`no "=": the value is true`
+          : e.raw.slice(e.raw.indexOf('=') + 1).trim() === e.value ? '' : T`value after unquoting: ${JSON.stringify(e.value)}`;
         L.push(`${head}${shown}   (${e.fullKey ?? e.key}${value ? `; ${value}` : ''})`);
         break;
       }
       default:
-        L.push(`${head}${JSON.stringify(e.raw)}   (INVALID)`);
+        L.push(T`${head}${JSON.stringify(e.raw)}   (INVALID)`);
     }
     for (const n of e.notes ?? []) {
-      L.push(`            WARNING: ${n}`);
+      L.push(T`            WARNING: ${n}`);
     }
   }
   if (c.entries.length > max) {
-    L.push(`... (${c.entries.length - max} more entries not shown)`);
+    L.push(T`... (${c.entries.length - max} more entries not shown)`);
   }
-  L.push(`(end of file at ${at(c.fileSize)})`);
+  L.push(T`(end of file at ${at(c.fileSize)})`);
   L.push(...rawTextSection(c.source));
   L.push('');
   return L.join('\n');

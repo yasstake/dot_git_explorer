@@ -1,3 +1,4 @@
+import { T } from './git/i18n';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as vscode from 'vscode';
@@ -28,7 +29,7 @@ export class IndexViewProvider implements vscode.TextDocumentContentProvider, vs
       const buf = await fs.promises.readFile(indexPath);
       return formatIndex(parseIndex(buf, await hashLengthFor(gitDir)));
     } catch (err) {
-      return `Could not decode ${indexPath}\n\n${err instanceof Error ? err.message : String(err)}\n`;
+      return T`Could not decode ${indexPath}\n\n${err instanceof Error ? err.message : String(err)}\n`;
     }
   }
 

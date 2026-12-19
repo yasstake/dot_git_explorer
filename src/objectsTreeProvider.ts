@@ -1,3 +1,4 @@
+import { T } from './git/i18n';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -84,8 +85,8 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
         item.iconPath = new vscode.ThemeIcon(node.kind === 'refs' ? 'references' : 'package');
         item.description = node.description;
         item.tooltip = node.kind === 'refs'
-          ? 'Every ref (loose files under refs/ and lines of packed-refs) and what it leads to: commit -> tree -> blobs.'
-          : 'The objects stored inside each packfile, in file order.';
+          ? T`Every ref (loose files under refs/ and lines of packed-refs) and what it leads to: commit -> tree -> blobs.`
+          : T`The objects stored inside each packfile, in file order.`;
         return item;
       }
       case 'ref': {
@@ -155,15 +156,15 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
   private async groups(gitDir: string): Promise<ObjectsNode[]> {
     const packs = await listPacks(gitDir);
     return [
-      new ObjectsNode('refs', gitDir, 'Refs → commits → trees → blobs'),
-      new ObjectsNode('packs', gitDir, 'Objects inside packfiles', undefined, undefined, undefined, undefined, `${packs.length} pack(s)`),
+      new ObjectsNode('refs', gitDir, T`Refs → commits → trees → blobs`),
+      new ObjectsNode('packs', gitDir, T`Objects inside packfiles`, undefined, undefined, undefined, undefined, T`${packs.length} pack(s)`),
     ];
   }
 
   private async listRefNodes(gitDir: string): Promise<ObjectsNode[]> {
     const refs = await listRefs(gitDir);
     return refs.map((r) => new ObjectsNode('ref', gitDir, r.name, r.name, undefined, undefined, undefined,
-      `${r.symbolicTarget ? `→ ${r.symbolicTarget}  ` : ''}${r.oid ? r.oid.slice(0, 12) : '(no commit yet)'}${r.source === 'packed' ? '  (packed-refs)' : ''}`));
+      `${r.symbolicTarget ? `→ ${r.symbolicTarget}  ` : ''}${r.oid ? r.oid.slice(0, 12) : T`(no commit yet)`}${r.source === 'packed' ? '  (packed-refs)' : ''}`));
   }
 
   private async repos(): Promise<ObjectsNode[]> {
@@ -186,7 +187,7 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
     const item = new vscode.TreeItem(`${o.name}`,
       expandable ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None);
     item.id = o.key;
-    item.description = `${type} ${o.oid.slice(0, 12)}${o.summary ? `  ${o.summary}` : ''}${o.uri ? '' : '  (not found)'}`;
+    item.description = `${type} ${o.oid.slice(0, 12)}${o.summary ? `  ${o.summary}` : ''}${o.uri ? '' : T`  (not found)`}`;
     item.tooltip = [`${type} ${o.oid}`, ...(o.mode ? [`mode ${o.mode}`] : []), ...(o.summary ? [o.summary] : [])].join('\n');
     // Not folder / file icons: these are objects, not entries of a directory.
     item.iconPath = new vscode.ThemeIcon(
@@ -230,14 +231,14 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
     item.id = `${node.packPath}#${e.offset}`;
     const base = e.baseOid ?? (e.baseOffset !== undefined ? `@${e.baseOffset}` : undefined);
     item.description = isDelta
-      ? `delta of ${base && base.length >= 12 && !base.startsWith('@') ? base.slice(0, 12) : base}, ${e.inPack} B in pack`
-      : `${e.size} B, ${e.inPack} B in pack`;
+      ? T`delta of ${base && base.length >= 12 && !base.startsWith('@') ? base.slice(0, 12) : base}, ${e.inPack} B in pack`
+      : T`${e.size} B, ${e.inPack} B in pack`;
     item.tooltip = [
-      `object ${e.oid ?? '(not in the .idx)'}`,
-      `stored as ${e.typeName}${isDelta ? ' (differences from a base object)' : ''}`,
-      `offset ${e.offset} in ${path.basename(node.packPath!)}`,
-      `stored data ${e.size} bytes, ${e.inPack} bytes in the pack`,
-      ...(base ? [`base ${base}`] : []),
+      `object ${e.oid ?? T`(not in the .idx)`}`,
+      T`stored as ${e.typeName}${isDelta ? T` (differences from a base object)` : ''}`,
+      T`offset ${e.offset} in ${path.basename(node.packPath!)}`,
+      T`stored data ${e.size} bytes, ${e.inPack} bytes in the pack`,
+      ...(base ? [T`base ${base}`] : []),
     ].join('\n');
     item.iconPath = new vscode.ThemeIcon(
       isDelta ? 'diff' : e.typeName === 'commit' ? 'git-commit' : e.typeName === 'tree' ? 'list-tree'

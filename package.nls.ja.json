@@ -1,0 +1,16 @@
+{
+  "view.files": ".git",
+  "view.objects": "Git objects（ファイルの中身）",
+  "view.welcome": "開いているワークスペースフォルダーに .git ディレクトリが見つかりません。",
+  "command.refresh": "更新",
+  "command.revealInOS": "ファイルマネージャーで表示",
+  "command.copyPath": "パスをコピー",
+  "command.openRaw": "生のファイルを開く",
+  "command.followLink": "リンク先へ移動",
+  "command.openDecoded": "解析ビューを開く",
+  "command.selectLanguage": "表示言語を選ぶ（日本語 / English）",
+  "config.language.auto": "VS Code の表示言語に合わせる",
+  "config.language.en": "英語",
+  "config.language.ja": "日本語",
+  "config.language": "解析ビューとツリーの説明に使う言語。ファイルに格納された内容は翻訳しません。"
+}

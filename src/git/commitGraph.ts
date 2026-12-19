@@ -4,6 +4,7 @@
 //
 // Format reference: https://git-scm.com/docs/gitformat-commit-graph
 
+import { T, tr } from './i18n';
 import { createHash } from 'crypto';
 import { Chunk, ChunkTable, findChunk, parseChunkTable } from './chunkFile';
 import { hex, hexdumpLines } from './looseObjectFile';
@@ -80,7 +81,7 @@ export function parseCommitGraph(buf: Buffer): CommitGraph {
   const table = parseChunkTable(buf, 8, chunkCount);
   const warnings = [...table.warnings];
   if (version !== 1) {
-    warnings.push(`unknown commit-graph version ${version}`);
+    warnings.push(T`unknown commit-graph version ${version}`);
   }
   const g: CommitGraph = {
     raw: buf, fileSize: buf.length, signature, version, hashVersion, hashLength, chunkCount, baseCount, table,
@@ -103,17 +104,17 @@ export function parseCommitGraph(buf: Buffer): CommitGraph {
       g.oids.push(buf.toString('hex', oidl.offset + i * hashLength, oidl.offset + (i + 1) * hashLength));
     }
   } else {
-    warnings.push('required chunk OIDL is missing');
+    warnings.push(T`required chunk OIDL is missing`);
   }
   if (g.fanout && g.fanout[255] !== n) {
-    warnings.push(`fanout says ${g.fanout[255]} commits, OIDL holds ${n}`);
+    warnings.push(T`fanout says ${g.fanout[255]} commits, OIDL holds ${n}`);
   }
 
   const cdat = findChunk(table, 'CDAT');
   if (cdat) {
     const rec = hashLength + 16;
     if (cdat.length !== n * rec) {
-      warnings.push(`CDAT is ${cdat.length} bytes, expected ${n} × ${rec}`);
+      warnings.push(T`CDAT is ${cdat.length} bytes, expected ${n} × ${rec}`);
     }
     for (let i = 0; i < Math.floor(cdat.length / rec); i++) {
       const p = cdat.offset + i * rec;
@@ -130,7 +131,7 @@ export function parseCommitGraph(buf: Buffer): CommitGraph {
       });
     }
   } else {
-    warnings.push('required chunk CDAT is missing');
+    warnings.push(T`required chunk CDAT is missing`);
   }
 
   const gda = findChunk(table, 'GDA2') ?? findChunk(table, 'GDAT');
@@ -178,11 +179,11 @@ export function parseCommitGraph(buf: Buffer): CommitGraph {
     }
   }
   if (g.baseGraphs.length !== baseCount) {
-    warnings.push(`header says ${baseCount} base graph(s), BASE lists ${g.baseGraphs.length}`);
+    warnings.push(T`header says ${baseCount} base graph(s), BASE lists ${g.baseGraphs.length}`);
   }
 
   if (table.endOffset !== g.checksumOffset) {
-    warnings.push(`chunks end at ${table.endOffset}, but the checksum starts at ${g.checksumOffset}`);
+    warnings.push(T`chunks end at ${table.endOffset}, but the checksum starts at ${g.checksumOffset}`);
   }
   g.checksum = buf.toString('hex', g.checksumOffset);
   g.computedChecksum = createHash(hashLength === 32 ? 'sha256' : 'sha1').update(buf.subarray(0, g.checksumOffset)).digest('hex');
@@ -259,82 +260,82 @@ export function formatCommitGraph(g: CommitGraph, opts: FormatCommitGraphOptions
   const baseOids = opts.baseOids ?? [];
   const posName = (pos: number): string => {
     if (pos < baseOids.length) {
-      return `${baseOids[pos]} (in a base graph)`;
+      return T`${baseOids[pos]} (in a base graph)`;
     }
     const local = pos - baseOids.length;
     if (local >= 0 && local < g.oids.length) {
       return g.oids[local];
     }
-    return g.baseCount > 0 && !opts.baseOids ? `(position ${pos}; the base graphs were not read)` : `(position ${pos} out of range)`;
+    return g.baseCount > 0 && !opts.baseOids ? T`(position ${pos}; the base graphs were not read)` : T`(position ${pos} out of range)`;
   };
   const parentText = (raw: number, second: boolean): string => {
     if (raw === GRAPH_PARENT_NONE) {
-      return 'none';
+      return T`none`;
     }
     if (second && raw & EXTRA_EDGES) {
-      return `more than two parents: EDGE list from entry #${raw & 0x7fffffff}`;
+      return T`more than two parents: EDGE list from entry #${raw & 0x7fffffff}`;
     }
-    return `position ${raw} = ${posName(raw)}`;
+    return T`position ${raw} = ${posName(raw)}`;
   };
   const more = (shown: number, total: number) => {
     if (total > shown) {
-      L.push(`... (${total - shown} more rows not shown; this view prints at most ${max} rows per table)`);
+      L.push(T`... (${total - shown} more rows not shown; this view prints at most ${max} rows per table)`);
     }
   };
 
-  L.push('# Git commit-graph — decoded view');
-  L.push('# This view has two parts:');
-  L.push('#   PART 1  SUMMARY      a short table made by this viewer (not stored in the file this way)');
-  L.push('#   PART 2  FILE LAYOUT  every byte region of the file, in file order, with all fields');
-  L.push('# PART 1 joins the separate chunks of PART 2 into one row per commit; it adds nothing to the file.');
+  L.push(T`# Git commit-graph — decoded view`);
+  L.push(T`# This view has two parts:`);
+  L.push(T`#   PART 1  SUMMARY      a short table made by this viewer (not stored in the file this way)`);
+  L.push(T`#   PART 2  FILE LAYOUT  every byte region of the file, in file order, with all fields`);
+  L.push(T`# PART 1 joins the separate chunks of PART 2 into one row per commit; it adds nothing to the file.`);
   L.push('');
 
   L.push(rule);
-  L.push('PART 1  SUMMARY  (made by this viewer, one row per commit, sorted by id like the file)');
+  L.push(T`PART 1  SUMMARY  (made by this viewer, one row per commit, sorted by id like the file)`);
   L.push(rule);
-  L.push(`version ${g.version}, ${g.hashLength === 32 ? 'SHA-256' : 'SHA-1'}, ${n} commits, ` +
-    `chunks [${g.table.chunks.map((c) => c.id).join(', ')}], ${g.baseCount} base graph(s), checksum ${g.checksumOk ? 'OK' : 'NOT OK'}`);
+  L.push(T`version ${g.version}, ${g.hashLength === 32 ? T`SHA-256` : T`SHA-1`}, ${n} commits, ` +
+    T`chunks [${g.table.chunks.map((c) => c.id).join(', ')}], ${g.baseCount} base graph(s), checksum ${g.checksumOk ? T`OK` : T`NOT OK`}`);
   for (const w of g.warnings) {
-    L.push(`WARNING      ${w}`);
+    L.push(T`WARNING      ${w}`);
   }
   L.push('');
-  L.push('#   [n]  commit / tree / parents / topological level / commit time' +
-    (g.generationData ? ' / corrected commit date' : ''));
+  L.push(T`#   [n]  commit / tree / parents / topological level / commit time` +
+    (g.generationData ? T` / corrected commit date` : ''));
   for (let i = 0; i < Math.min(n, max); i++) {
     const c = g.commits[i];
     L.push(`${`[${i}]`.padStart(7)}  ${g.oids[i] ?? '?'}`);
-    L.push(`         tree     ${c.tree}`);
+    L.push(T`         tree     ${c.tree}`);
     const parents = parentPositions(g, i);
     if (parents.length === 0) {
-      L.push('         parents  (none: root commit)');
+      L.push(T`         parents  (none: root commit)`);
     }
-    parents.forEach((p, k) => L.push(`         ${k === 0 ? 'parents ' : '        '} ${posName(p)}`));
+    parents.forEach((p, k) => L.push(`         ${k === 0 ? T`parents ` : '        '} ${posName(p)}`));
     const cd = correctedDate(g, i);
-    L.push(`         level ${c.topoLevel}, time ${c.commitTime} (${isoTime(c.commitTime)})` +
-      (cd !== undefined ? `, corrected date ${cd} (${isoTime(cd)})` : ''));
+    L.push(T`         level ${c.topoLevel}, time ${c.commitTime} (${isoTime(c.commitTime)})` +
+      (cd !== undefined ? T`, corrected date ${cd} (${isoTime(cd)})` : ''));
   }
   more(Math.min(n, max), n);
   L.push('');
   L.push('');
 
   L.push(rule);
-  L.push('PART 2  FILE LAYOUT  (everything stored in the file, in byte order)');
-  L.push('#   @0x... = byte offset from the start of the file');
-  L.push('#   text in (parentheses) is an interpretation; everything else is the stored value');
+  L.push(T`PART 2  FILE LAYOUT  (everything stored in the file, in byte order)`);
+  L.push(T`#   @0x... = byte offset from the start of the file`);
+  L.push(T`#   text in (parentheses) is an interpretation; everything else is the stored value`);
   L.push(rule);
   L.push('');
-  L.push(`## Header  ${at(0)}, 8 bytes`);
-  L.push(`signature    ${g.signature}`);
-  L.push(`version      ${g.version}`);
-  L.push(`hash version ${g.hashVersion} (${g.hashVersion === 2 ? 'SHA-256' : g.hashVersion === 1 ? 'SHA-1' : 'unknown'})`);
-  L.push(`chunks       ${g.chunkCount}`);
-  L.push(`base graphs  ${g.baseCount}`);
+  L.push(T`## Header  ${at(0)}, 8 bytes`);
+  L.push(T`signature    ${g.signature}`);
+  L.push(T`version      ${g.version}`);
+  L.push(T`hash version ${g.hashVersion} (${g.hashVersion === 2 ? T`SHA-256` : g.hashVersion === 1 ? T`SHA-1` : T`unknown`})`);
+  L.push(T`chunks       ${g.chunkCount}`);
+  L.push(T`base graphs  ${g.baseCount}`);
   L.push('');
-  L.push(`## Chunk table  ${at(g.table.offset)}, ${g.table.rowCount} × 12 bytes  "<4-byte id><8-byte offset>"`);
+  L.push(T`## Chunk table  ${at(g.table.offset)}, ${g.table.rowCount} × 12 bytes  "<4-byte id><8-byte offset>"`);
   for (const c of g.table.chunks) {
-    L.push(`${at(c.rowOffset)}  ${c.id}  offset ${c.offset}  (${c.length} bytes${CHUNK_NAMES[c.id] ? `, ${CHUNK_NAMES[c.id]}` : ''})`);
+    L.push(T`${at(c.rowOffset)}  ${c.id}  offset ${c.offset}  (${c.length} bytes${CHUNK_NAMES[c.id] ? `, ${tr(CHUNK_NAMES[c.id])}` : ''})`);
   }
-  L.push(`${at(g.table.terminatorRowOffset)}  (end) offset ${g.table.endOffset}`);
+  L.push(T`${at(g.table.terminatorRowOffset)}  (end) offset ${g.table.endOffset}`);
   L.push('');
 
   const edgeOwners = new Map<number, number>();
@@ -345,11 +346,11 @@ export function formatCommitGraph(g: CommitGraph, opts: FormatCommitGraphOptions
   });
 
   for (const c of [...g.table.chunks].sort((a, b) => a.offset - b.offset)) {
-    L.push(`## Chunk ${c.id}${CHUNK_NAMES[c.id] ? ` — ${CHUNK_NAMES[c.id]}` : ''}  ${at(c.offset)}, ${c.length} bytes`);
+    L.push(T`## Chunk ${c.id}${CHUNK_NAMES[c.id] ? ` — ${tr(CHUNK_NAMES[c.id])}` : ''}  ${at(c.offset)}, ${c.length} bytes`);
     switch (c.id) {
       case 'OIDF':
         if (g.fanout) {
-          L.push('#   entry [xx] = number of commits whose id starts with a byte <= xx');
+          L.push(T`#   entry [xx] = number of commits whose id starts with a byte <= xx`);
           for (let row = 0; row < 256; row += 8) {
             const cells: string[] = [];
             for (let i = row; i < row + 8; i++) {
@@ -366,27 +367,27 @@ export function formatCommitGraph(g: CommitGraph, opts: FormatCommitGraphOptions
         more(Math.min(g.oids.length, max), g.oids.length);
         break;
       case 'CDAT':
-        L.push(`#   each row: <tree id> <parent 1: 4 bytes> <parent 2: 4 bytes> <level+time: 8 bytes>, ${g.hashLength + 16} bytes`);
-        L.push('#   parent 0x70000000 = none; parent 2 with the top bit set = index into EDGE (octopus merge)');
-        L.push('#   level+time: top 30 bits = topological level, low 34 bits = commit time (seconds)');
+        L.push(T`#   each row: <tree id> <parent 1: 4 bytes> <parent 2: 4 bytes> <level+time: 8 bytes>, ${g.hashLength + 16} bytes`);
+        L.push(T`#   parent 0x70000000 = none; parent 2 with the top bit set = index into EDGE (octopus merge)`);
+        L.push(T`#   level+time: top 30 bits = topological level, low 34 bits = commit time (seconds)`);
         for (let i = 0; i < Math.min(g.commits.length, max); i++) {
           const cm = g.commits[i];
-          L.push(`${at(cm.offset)}  [${i}] (commit ${g.oids[i] ?? '?'})`);
-          L.push(`    tree       ${cm.tree}`);
-          L.push(`    parent 1   ${hex(cm.parent1, 8)}  (${parentText(cm.parent1, false)})`);
-          L.push(`    parent 2   ${hex(cm.parent2, 8)}  (${parentText(cm.parent2, true)})`);
-          L.push(`    level+time ${hex(cm.word1, 8)} ${hex(cm.word2, 8)}  (level ${cm.topoLevel}, time ${cm.commitTime} = ${isoTime(cm.commitTime)})`);
+          L.push(T`${at(cm.offset)}  [${i}] (commit ${g.oids[i] ?? '?'})`);
+          L.push(T`    tree       ${cm.tree}`);
+          L.push(T`    parent 1   ${hex(cm.parent1, 8)}  (${parentText(cm.parent1, false)})`);
+          L.push(T`    parent 2   ${hex(cm.parent2, 8)}  (${parentText(cm.parent2, true)})`);
+          L.push(T`    level+time ${hex(cm.word1, 8)} ${hex(cm.word2, 8)}  (level ${cm.topoLevel}, time ${cm.commitTime} = ${isoTime(cm.commitTime)})`);
         }
         more(Math.min(g.commits.length, max), g.commits.length);
         break;
       case 'GDA2':
       case 'GDAT':
-        L.push('#   one 4-byte value per commit: corrected commit date - commit time; top bit set = index into the overflow chunk');
+        L.push(T`#   one 4-byte value per commit: corrected commit date - commit time; top bit set = index into the overflow chunk`);
         for (let i = 0; i < Math.min(g.generationData?.length ?? 0, max); i++) {
           const raw = g.generationData![i];
           const cd = correctedDate(g, i);
-          L.push(`${at(c.offset + i * 4)}  [${i}] ${hex(raw, 8)}  (${raw & 0x80000000 ? `overflow #${raw & 0x7fffffff}` : `offset ${raw}`}` +
-            `${cd !== undefined ? `, corrected date ${cd}` : ''})`);
+          L.push(`${at(c.offset + i * 4)}  [${i}] ${hex(raw, 8)}  (${raw & 0x80000000 ? T`overflow #${raw & 0x7fffffff}` : T`offset ${raw}`}` +
+            `${cd !== undefined ? T`, corrected date ${cd}` : ''})`);
         }
         more(Math.min(g.generationData?.length ?? 0, max), g.generationData?.length ?? 0);
         break;
@@ -395,36 +396,36 @@ export function formatCommitGraph(g: CommitGraph, opts: FormatCommitGraphOptions
         (g.generationOverflow ?? []).forEach((v, i) => L.push(`${at(c.offset + i * 8)}  #${i} ${v}`));
         break;
       case 'EDGE':
-        L.push('#   parents 3, 4, ... of octopus merges; the top bit marks the last parent of a commit');
+        L.push(T`#   parents 3, 4, ... of octopus merges; the top bit marks the last parent of a commit`);
         (g.edges ?? []).forEach((v, i) => {
           const owner = edgeOwners.get(i);
-          L.push(`${at(c.offset + i * 4)}  #${i} ${hex(v, 8)}  (position ${v & 0x7fffffff} = ${posName(v & 0x7fffffff)}` +
-            `${v & LAST_EDGE ? ', last' : ''}${owner !== undefined ? `; list of commit [${owner}]` : ''})`);
+          L.push(T`${at(c.offset + i * 4)}  #${i} ${hex(v, 8)}  (position ${v & 0x7fffffff} = ${posName(v & 0x7fffffff)}` +
+            `${v & LAST_EDGE ? T`, last` : ''}${owner !== undefined ? T`; list of commit [${owner}]` : ''})`);
         });
         break;
       case 'BIDX':
-        L.push('#   one 4-byte value per commit: end offset of its Bloom filter in BDAT\'s data (cumulative)');
+        L.push(T`#   one 4-byte value per commit: end offset of its Bloom filter in BDAT's data (cumulative)`);
         for (let i = 0; i < Math.min(g.bloomIndex?.length ?? 0, max); i++) {
           const end = g.bloomIndex![i];
           const start = i === 0 ? 0 : g.bloomIndex![i - 1];
-          L.push(`${at(c.offset + i * 4)}  [${i}] ${end}  (filter is ${end - start} bytes)`);
+          L.push(T`${at(c.offset + i * 4)}  [${i}] ${end}  (filter is ${end - start} bytes)`);
         }
         more(Math.min(g.bloomIndex?.length ?? 0, max), g.bloomIndex?.length ?? 0);
         break;
       case 'BDAT':
         if (g.bloomHeader) {
-          L.push(`${at(c.offset)}  hash version   ${g.bloomHeader.hashVersion}`);
-          L.push(`${at(c.offset + 4)}  hash count     ${g.bloomHeader.numHashes}`);
-          L.push(`${at(c.offset + 8)}  bits per entry ${g.bloomHeader.bitsPerEntry}`);
-          L.push(`${at(g.bloomDataOffset!)}  filters (${g.bloomData!.length} bytes), one per commit in id order:`);
+          L.push(T`${at(c.offset)}  hash version   ${g.bloomHeader.hashVersion}`);
+          L.push(T`${at(c.offset + 4)}  hash count     ${g.bloomHeader.numHashes}`);
+          L.push(T`${at(c.offset + 8)}  bits per entry ${g.bloomHeader.bitsPerEntry}`);
+          L.push(T`${at(g.bloomDataOffset!)}  filters (${g.bloomData!.length} bytes), one per commit in id order:`);
           if (g.bloomIndex) {
             for (let i = 0; i < Math.min(g.bloomIndex.length, max); i++) {
               const start = i === 0 ? 0 : g.bloomIndex[i - 1];
               const f = g.bloomData!.subarray(start, g.bloomIndex[i]);
               const shown = [...f.subarray(0, 32)].map((b) => b.toString(16).padStart(2, '0')).join(' ');
-              L.push(`${at(g.bloomDataOffset! + start)}  [${i}] ${f.length} bytes  ${shown}${f.length > 32 ? ' ...' : ''}` +
-                `${f.length === 1 && f[0] === 0xff ? '  (all bits set: too many changes to filter)' : ''}` +
-                `${f.length === 0 ? '  (empty: no changed paths)' : ''}`);
+              L.push(T`${at(g.bloomDataOffset! + start)}  [${i}] ${f.length} bytes  ${shown}${f.length > 32 ? ' ...' : ''}` +
+                `${f.length === 1 && f[0] === 0xff ? T`  (all bits set: too many changes to filter)` : ''}` +
+                `${f.length === 0 ? T`  (empty: no changed paths)` : ''}`);
             }
             more(Math.min(g.bloomIndex.length, max), g.bloomIndex.length);
           } else {
@@ -433,20 +434,20 @@ export function formatCommitGraph(g: CommitGraph, opts: FormatCommitGraphOptions
         }
         break;
       case 'BASE':
-        L.push('#   checksums of the base graphs (files objects/info/commit-graphs/graph-<checksum>.graph)');
+        L.push(T`#   checksums of the base graphs (files objects/info/commit-graphs/graph-<checksum>.graph)`);
         g.baseGraphs.forEach((b, i) => L.push(`${at(c.offset + i * g.hashLength)}  #${i} ${b}`));
         break;
       default:
-        L.push('(chunk not known to this viewer: raw bytes)');
+        L.push(T`(chunk not known to this viewer: raw bytes)`);
         L.push(...hexdumpLines(g.raw.subarray(c.offset, c.offset + c.length), c.offset, '    ', 64 * 1024));
     }
     L.push('');
   }
 
-  L.push(`## Checksum  ${at(g.checksumOffset)}, ${g.hashLength} bytes`);
-  L.push(`stored       ${g.checksum}`);
-  L.push(`computed     ${g.computedChecksum}  (${g.hashLength === 32 ? 'SHA-256' : 'SHA-1'} of all preceding bytes)`);
-  L.push(`result       ${g.checksumOk ? 'OK' : 'MISMATCH'}`);
+  L.push(T`## Checksum  ${at(g.checksumOffset)}, ${g.hashLength} bytes`);
+  L.push(T`stored       ${g.checksum}`);
+  L.push(T`computed     ${g.computedChecksum}  (${g.hashLength === 32 ? T`SHA-256` : T`SHA-1`} of all preceding bytes)`);
+  L.push(T`result       ${g.checksumOk ? T`OK` : T`MISMATCH`}`);
   L.push('');
   return L.join('\n');
 }

@@ -1,3 +1,4 @@
+import { T } from './git/i18n';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -37,7 +38,7 @@ function fromUri(uri: vscode.Uri): { filePath: string; params: URLSearchParams; 
 }
 
 function errorText(what: string, err: unknown): string {
-  return `Could not decode ${what}\n\n${err instanceof Error ? err.message : String(err)}\n`;
+  return T`Could not decode ${what}\n\n${err instanceof Error ? err.message : String(err)}\n`;
 }
 
 /** Read-only views of .idx files, .pack files and single packed entries. */

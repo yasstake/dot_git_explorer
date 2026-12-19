@@ -4,6 +4,7 @@
 //
 // Format reference: https://git-scm.com/docs/gitformat-pack
 
+import { T } from './i18n';
 import { createHash } from 'crypto';
 import { hex } from './looseObjectFile';
 
@@ -66,7 +67,7 @@ export function parsePackIndex(buf: Buffer, hashLength = 20): PackIndex {
   const warnings: string[] = [];
   for (let i = 1; i < 256; i++) {
     if (fanout[i] < fanout[i - 1]) {
-      warnings.push(`fanout[${hex(i, 2)}] = ${fanout[i]} is smaller than fanout[${hex(i - 1, 2)}] = ${fanout[i - 1]}`);
+      warnings.push(T`fanout[${hex(i, 2)}] = ${fanout[i]} is smaller than fanout[${hex(i - 1, 2)}] = ${fanout[i - 1]}`);
       break;
     }
   }
@@ -125,7 +126,7 @@ export function parsePackIndex(buf: Buffer, hashLength = 20): PackIndex {
   }
   for (let i = 1; i < n; i++) {
     if (oids[i] <= oids[i - 1]) {
-      warnings.push(`object ids are not strictly sorted at position ${i}`);
+      warnings.push(T`object ids are not strictly sorted at position ${i}`);
       break;
     }
   }
@@ -138,7 +139,7 @@ export function parsePackIndex(buf: Buffer, hashLength = 20): PackIndex {
   const checksum = buf.toString('hex', pos, pos + hashLength);
   pos += hashLength;
   if (pos !== buf.length) {
-    warnings.push(`${buf.length - pos} unexpected byte(s) after the index checksum`);
+    warnings.push(T`${buf.length - pos} unexpected byte(s) after the index checksum`);
   }
   const computedChecksum = createHash(hashLength === 32 ? 'sha256' : 'sha1')
     .update(buf.subarray(0, checksumOffset)).digest('hex');
@@ -205,28 +206,28 @@ export function formatPackIndex(idx: PackIndex, opts: FormatPackIndexOptions = {
   const at = (off: number) => `@${hex(off, 8)}`;
   const more = (shown: number) => {
     if (n > shown) {
-      L.push(`... (${n - shown} more rows not shown; this view prints at most ${max} rows per table)`);
+      L.push(T`... (${n - shown} more rows not shown; this view prints at most ${max} rows per table)`);
     }
   };
 
-  L.push('# Git pack index (.idx) — decoded view');
-  L.push('# This view has two parts:');
-  L.push('#   PART 1  SUMMARY      a short table made by this viewer (not stored in the file this way)');
-  L.push('#   PART 2  FILE LAYOUT  every byte region of the file, in file order, with all fields');
-  L.push('# PART 1 joins the separate tables of PART 2 into one row per object; it adds nothing to the file.');
+  L.push(T`# Git pack index (.idx) — decoded view`);
+  L.push(T`# This view has two parts:`);
+  L.push(T`#   PART 1  SUMMARY      a short table made by this viewer (not stored in the file this way)`);
+  L.push(T`#   PART 2  FILE LAYOUT  every byte region of the file, in file order, with all fields`);
+  L.push(T`# PART 1 joins the separate tables of PART 2 into one row per object; it adds nothing to the file.`);
   L.push('');
 
   L.push(rule);
-  L.push('PART 1  SUMMARY  (made by this viewer, one row per object; sorted by object id like the file)');
+  L.push(T`PART 1  SUMMARY  (made by this viewer, one row per object; sorted by object id like the file)`);
   L.push(rule);
-  L.push(`version ${idx.version}, ${n} objects, ${idx.largeOffsets.length} large offset(s), ` +
-    `index checksum ${idx.checksumOk ? 'OK' : 'NOT OK'}`);
-  L.push(`pack file checksum (must equal the last ${idx.hashLength} bytes of the .pack): ${idx.packChecksum}`);
+  L.push(T`version ${idx.version}, ${n} objects, ${idx.largeOffsets.length} large offset(s), ` +
+    T`index checksum ${idx.checksumOk ? T`OK` : T`NOT OK`}`);
+  L.push(T`pack file checksum (must equal the last ${idx.hashLength} bytes of the .pack): ${idx.packChecksum}`);
   for (const w of idx.warnings) {
-    L.push(`WARNING      ${w}`);
+    L.push(T`WARNING      ${w}`);
   }
   L.push('');
-  L.push(`#     [n]  object${' '.repeat(idx.hashLength * 2 - 6)}  offset in .pack${idx.crcs ? '  crc32' : ''}`);
+  L.push(T`#     [n]  object${' '.repeat(idx.hashLength * 2 - 6)}  offset in .pack${idx.crcs ? T`  crc32` : ''}`);
   for (let i = 0; i < Math.min(n, max); i++) {
     L.push(`${`[${i}]`.padStart(9)}  ${idx.oids[i]}  ${String(idx.packOffsets[i]).padStart(14)}` +
       (idx.crcs ? `  ${hex(idx.crcs[i], 8)}` : ''));
@@ -236,24 +237,24 @@ export function formatPackIndex(idx: PackIndex, opts: FormatPackIndexOptions = {
   L.push('');
 
   L.push(rule);
-  L.push('PART 2  FILE LAYOUT  (everything stored in the file, in byte order)');
-  L.push('#   @0x... = byte offset from the start of the file');
-  L.push('#   text in (parentheses) is an interpretation; everything else is the stored value');
+  L.push(T`PART 2  FILE LAYOUT  (everything stored in the file, in byte order)`);
+  L.push(T`#   @0x... = byte offset from the start of the file`);
+  L.push(T`#   text in (parentheses) is an interpretation; everything else is the stored value`);
   L.push(rule);
   L.push('');
   let sec = 1;
   if (idx.version === 2) {
-    L.push(`## ${sec++}. Header  ${at(0)}, 8 bytes`);
-    L.push(`magic        ff 74 4f 63  ("\\377tOc")`);
-    L.push(`version      2`);
+    L.push(T`## ${sec++}. Header  ${at(0)}, 8 bytes`);
+    L.push(T`magic        ff 74 4f 63  ("\\377tOc")`);
+    L.push(T`version      2`);
     L.push('');
   } else {
-    L.push('(version 1: no header; the file starts with the fanout table)');
+    L.push(T`(version 1: no header; the file starts with the fanout table)`);
     L.push('');
   }
 
-  L.push(`## ${sec++}. Fanout table  ${at(idx.fanoutOffset)}, 256 × 4 bytes`);
-  L.push('#   entry [xx] = number of objects whose id starts with a byte <= xx');
+  L.push(T`## ${sec++}. Fanout table  ${at(idx.fanoutOffset)}, 256 × 4 bytes`);
+  L.push(T`#   entry [xx] = number of objects whose id starts with a byte <= xx`);
   for (let row = 0; row < 256; row += 8) {
     const cells: string[] = [];
     for (let i = row; i < row + 8; i++) {
@@ -264,50 +265,50 @@ export function formatPackIndex(idx: PackIndex, opts: FormatPackIndexOptions = {
   L.push('');
 
   if (idx.version === 2) {
-    L.push(`## ${sec++}. Object ids  ${at(idx.oidsOffset)}, ${n} × ${idx.hashLength} bytes  (sorted)`);
+    L.push(T`## ${sec++}. Object ids  ${at(idx.oidsOffset)}, ${n} × ${idx.hashLength} bytes  (sorted)`);
     for (let i = 0; i < Math.min(n, max); i++) {
       L.push(`${at(idx.oidsOffset + i * idx.hashLength)}  [${i}] ${idx.oids[i]}`);
     }
     more(Math.min(n, max));
     L.push('');
-    L.push(`## ${sec++}. CRC-32 of each packed entry  ${at(idx.crcsOffset!)}, ${n} × 4 bytes  (same order as the ids)`);
+    L.push(T`## ${sec++}. CRC-32 of each packed entry  ${at(idx.crcsOffset!)}, ${n} × 4 bytes  (same order as the ids)`);
     for (let i = 0; i < Math.min(n, max); i++) {
       L.push(`${at(idx.crcsOffset! + i * 4)}  [${i}] ${hex(idx.crcs![i], 8)}`);
     }
     more(Math.min(n, max));
     L.push('');
-    L.push(`## ${sec++}. Offsets into the .pack  ${at(idx.offsetsOffset)}, ${n} × 4 bytes  (same order as the ids)`);
-    L.push('#   if the top bit is set, the low 31 bits index the large offset table');
+    L.push(T`## ${sec++}. Offsets into the .pack  ${at(idx.offsetsOffset)}, ${n} × 4 bytes  (same order as the ids)`);
+    L.push(T`#   if the top bit is set, the low 31 bits index the large offset table`);
     for (let i = 0; i < Math.min(n, max); i++) {
       const v = idx.rawOffsets![i];
       L.push(`${at(idx.offsetsOffset + i * 4)}  [${i}] ${hex(v, 8)}` +
-        (v & 0x80000000 ? `  (large offset #${v & 0x7fffffff} = ${idx.packOffsets[i]})` : `  (${v})`));
+        (v & 0x80000000 ? T`  (large offset #${v & 0x7fffffff} = ${idx.packOffsets[i]})` : `  (${v})`));
     }
     more(Math.min(n, max));
     L.push('');
-    L.push(`## ${sec++}. Large offsets  ${at(idx.largeOffsetsOffset!)}, ${idx.largeOffsets.length} × 8 bytes`);
+    L.push(T`## ${sec++}. Large offsets  ${at(idx.largeOffsetsOffset!)}, ${idx.largeOffsets.length} × 8 bytes`);
     if (idx.largeOffsets.length === 0) {
-      L.push('(empty: the pack is smaller than 2 GiB)');
+      L.push(T`(empty: the pack is smaller than 2 GiB)`);
     }
     idx.largeOffsets.forEach((v, i) => L.push(`${at(idx.largeOffsetsOffset! + i * 8)}  #${i} ${v}`));
     L.push('');
   } else {
     const rec = 4 + idx.hashLength;
-    L.push(`## ${sec++}. Objects  ${at(idx.offsetsOffset)}, ${n} × ${rec} bytes  "<4-byte offset in .pack><object id>"`);
+    L.push(T`## ${sec++}. Objects  ${at(idx.offsetsOffset)}, ${n} × ${rec} bytes  "<4-byte offset in .pack><object id>"`);
     for (let i = 0; i < Math.min(n, max); i++) {
-      L.push(`${at(idx.offsetsOffset + i * rec)}  [${i}] offset ${String(idx.packOffsets[i]).padStart(10)}  ${idx.oids[i]}`);
+      L.push(T`${at(idx.offsetsOffset + i * rec)}  [${i}] offset ${String(idx.packOffsets[i]).padStart(10)}  ${idx.oids[i]}`);
     }
     more(Math.min(n, max));
     L.push('');
   }
 
-  L.push(`## ${sec++}. Pack checksum  ${at(idx.packChecksumOffset)}, ${idx.hashLength} bytes`);
-  L.push(`stored       ${idx.packChecksum}  (copy of the checksum at the end of the .pack file)`);
+  L.push(T`## ${sec++}. Pack checksum  ${at(idx.packChecksumOffset)}, ${idx.hashLength} bytes`);
+  L.push(T`stored       ${idx.packChecksum}  (copy of the checksum at the end of the .pack file)`);
   L.push('');
-  L.push(`## ${sec++}. Index checksum  ${at(idx.checksumOffset)}, ${idx.hashLength} bytes`);
-  L.push(`stored       ${idx.checksum}`);
-  L.push(`computed     ${idx.computedChecksum}  (${idx.hashLength === 32 ? 'SHA-256' : 'SHA-1'} of all preceding bytes)`);
-  L.push(`result       ${idx.checksumOk ? 'OK' : 'MISMATCH'}`);
+  L.push(T`## ${sec++}. Index checksum  ${at(idx.checksumOffset)}, ${idx.hashLength} bytes`);
+  L.push(T`stored       ${idx.checksum}`);
+  L.push(T`computed     ${idx.computedChecksum}  (${idx.hashLength === 32 ? T`SHA-256` : T`SHA-1`} of all preceding bytes)`);
+  L.push(T`result       ${idx.checksumOk ? T`OK` : T`MISMATCH`}`);
   L.push('');
   return L.join('\n');
 }

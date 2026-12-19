@@ -7,7 +7,8 @@
 // References: https://git-scm.com/docs/gitrepository-layout, githooks(5), gitignore(5),
 // gitattributes(5), git-rebase(1), git-bisect(1), git-sparse-checkout(1), sequencer.c, builtin/am.c
 
-import { RAW_TEXT_INTRO, rawTextSection } from './rawText';
+import { T, tr } from './i18n';
+import { rawTextIntro, rawTextSection } from './rawText';
 import * as path from 'path';
 import { formatConfig, parseConfig } from './configFile';
 
@@ -28,6 +29,8 @@ export interface StateFileSpec {
   about: string;
   /** Also shown in the tree, next to the file name. */
   short: string;
+  /** Hooks: an inactive .sample file. */
+  sample?: boolean;
 }
 
 const s = (kind: StateKind, title: string, short: string, about: string): StateFileSpec => ({ kind, title, short, about });
@@ -178,7 +181,7 @@ const HOOKS: Record<string, string> = {
 };
 
 /** What kind of state file this is (path relative to the git dir, "/" or OS separators). */
-export function stateFileSpec(relPath: string): StateFileSpec | undefined {
+function rawStateFileSpec(relPath: string): StateFileSpec | undefined {
   const full = relPath.split(path.sep).join('/');
   if (full.startsWith('modules/')) {
     return undefined; // a submodule's git dir: shown with that git dir as its own root
@@ -196,7 +199,7 @@ export function stateFileSpec(relPath: string): StateFileSpec | undefined {
   }
   if ((m = /^rebase-apply\/([^/]+)$/.exec(p))) {
     if (/^\d{4}$/.test(m[1])) {
-      return s('mbox', `Patch ${m[1]} (mail format)`, 'patch mail', 'One commit as a mail (like `git format-patch` output): headers, message, then the diff. `git am` / `git rebase --apply` applies it.');
+      return s('mbox', T`Patch ${m[1]} (mail format)`, T`patch mail`, T`One commit as a mail (like \`git format-patch\` output): headers, message, then the diff. \`git am\` / \`git rebase --apply\` applies it.`);
     }
     return REBASE_APPLY[m[1]];
   }
@@ -205,17 +208,23 @@ export function stateFileSpec(relPath: string): StateFileSpec | undefined {
   }
   if ((m = /^hooks\/([^/]+)$/.exec(p)) && !wt) {
     const name = m[1].replace(/\.sample$/, '');
-    const when = HOOKS[name];
-    return s('hook', `Hook script: ${m[1]}`, m[1].endsWith('.sample') ? 'sample (inactive)' : when ? 'hook' : 'not a known hook name',
-      when ? `Runs on: ${when}.` : 'git runs hooks only by their documented names; this name is not one of them.');
+    const when = HOOKS[name] && tr(HOOKS[name]);
+    return { ...s('hook', T`Hook script: ${m[1]}`, m[1].endsWith('.sample') ? T`sample (inactive)` : when ? T`hook` : T`not a known hook name`,
+      when ? T`Runs on: ${when}.` : T`git runs hooks only by their documented names; this name is not one of them.`), sample: m[1].endsWith('.sample') };
   }
   if ((m = /^objects\/pack\/([^/]+)\.keep$/.exec(p)) && !wt) {
-    return s('keep', 'Pack keep marker', 'pack is kept', `Marks ${m[1]}.pack as kept: git repack / gc never deletes it or repacks its objects into another pack.`);
+    return s('keep', T`Pack keep marker`, T`pack is kept`, T`Marks ${m[1]}.pack as kept: git repack / gc never deletes it or repacks its objects into another pack.`);
   }
   if ((m = /^objects\/pack\/([^/]+)\.promisor$/.exec(p)) && !wt) {
-    return s('promisor', 'Promisor pack marker', 'from a promisor remote', `Marks ${m[1]}.pack as fetched from a promisor remote (partial clone): objects it refers to but does not contain may be fetched later on demand.`);
+    return s('promisor', T`Promisor pack marker`, T`from a promisor remote`, T`Marks ${m[1]}.pack as fetched from a promisor remote (partial clone): objects it refers to but does not contain may be fetched later on demand.`);
   }
   return undefined;
+}
+
+/** What kind of state file this is, with its texts in the display language. */
+export function stateFileSpec(relPath: string): StateFileSpec | undefined {
+  const spec = rawStateFileSpec(relPath);
+  return spec && { ...spec, title: tr(spec.title), short: tr(spec.short), about: tr(spec.about) };
 }
 
 // ---------------------------------------------------------------------------
@@ -230,6 +239,8 @@ export interface StateRow {
   hasNewline: boolean;
   /** Interpretation of the line, made by the viewer. */
   note?: string;
+  /** Machine-readable role, where code needs one (the note is translated). */
+  role?: 'trailer';
   warnings?: string[];
 }
 
@@ -277,7 +288,7 @@ const ABBREV_RE = /^[0-9a-f]{4,64}$/;
 
 function objectNote(oid: string, ctx: StateContext): string {
   if (/^0+$/.test(oid)) {
-    return 'all zeros: no object';
+    return T`all zeros: no object`;
   }
   const full = OID_RE.test(oid) ? oid : ctx.abbrev?.get(oid);
   const o = full ? ctx.objects?.get(full) : undefined;
@@ -286,9 +297,9 @@ function objectNote(oid: string, ctx: StateContext): string {
     parts.push(`= ${full}`);
   }
   if (o) {
-    parts.push(o.type ? `${o.type}${o.summary ? `: ${o.summary}` : ''}` : 'not found in this repository');
+    parts.push(o.type ? `${o.type}${o.summary ? `: ${o.summary}` : ''}` : T`not found in this repository`);
   } else if (!full && ABBREV_RE.test(oid) && ctx.abbrev) {
-    parts.push('abbreviated id not found');
+    parts.push(T`abbreviated id not found`);
   }
   return parts.join(', ');
 }
@@ -318,26 +329,27 @@ const TODO_COMMANDS: Record<string, [string, string]> = {
 function todoRow(r: StateRow, ctx: StateContext, cc: string): void {
   const t = r.raw.trim();
   if (!t) {
-    r.note = 'blank';
+    r.note = T`blank`;
     return;
   }
   if (t.startsWith(cc)) {
-    r.note = 'comment';
+    r.note = T`comment`;
     return;
   }
   const [word, ...rest] = t.split(/\s+/);
   const cmd = TODO_COMMANDS[word];
   if (!cmd) {
-    r.note = 'unknown command';
-    r.warnings = [`"${word}" is not a todo command`];
+    r.note = T`unknown command`;
+    r.warnings = [T`"${word}" is not a todo command`];
     return;
   }
-  const [name, what] = cmd;
-  let note = `${name}${word !== name ? ` (short "${word}")` : ''}: ${what}`;
+  const [name, whatEn] = cmd;
+  const what = tr(whatEn);
+  let note = `${name}${word !== name ? T` (short "${word}")` : ''}: ${what}`;
   if (['pick', 'reword', 'edit', 'squash', 'fixup', 'drop', 'revert'].includes(name)) {
     let i = 0;
     if (name === 'fixup' && (rest[0] === '-C' || rest[0] === '-c')) {
-      note += rest[0] === '-C' ? ', using this commit\'s message' : ', using and editing this commit\'s message';
+      note += rest[0] === '-C' ? T`, using this commit's message` : T`, using and editing this commit's message`;
       i = 1;
     }
     if (rest[i]) {
@@ -345,7 +357,7 @@ function todoRow(r: StateRow, ctx: StateContext, cc: string): void {
     }
   } else if (name === 'merge') {
     if (rest[0] === '-C' || rest[0] === '-c') {
-      note = withObject(`${note} reusing the message of ${rest[1]}`, rest[1], ctx);
+      note = withObject(T`${note} reusing the message of ${rest[1]}`, rest[1], ctx);
     }
   }
   r.note = note;
@@ -354,11 +366,11 @@ function todoRow(r: StateRow, ctx: StateContext, cc: string): void {
 function patternRow(r: StateRow, kind: 'exclude' | 'sparse'): void {
   const raw = r.raw.replace(/\r$/, '');
   if (!raw.trim()) {
-    r.note = 'blank';
+    r.note = T`blank`;
     return;
   }
   if (raw.startsWith('#')) {
-    r.note = 'comment';
+    r.note = T`comment`;
     return;
   }
   let p = raw;
@@ -366,7 +378,7 @@ function patternRow(r: StateRow, kind: 'exclude' | 'sparse'): void {
   // Trailing spaces are ignored unless escaped with a backslash.
   const trimmed = p.replace(/(?<!\\)\s+$/, '');
   if (trimmed !== p) {
-    parts.push('trailing spaces ignored');
+    parts.push(T`trailing spaces ignored`);
     p = trimmed;
   }
   let negate = false;
@@ -374,32 +386,32 @@ function patternRow(r: StateRow, kind: 'exclude' | 'sparse'): void {
     negate = true;
     p = p.slice(1);
   } else if (p.startsWith('\\#') || p.startsWith('\\!')) {
-    parts.push(`leading "${p[1]}" is literal`);
+    parts.push(T`leading "${p[1]}" is literal`);
   }
   const dirOnly = p.endsWith('/');
   const body = dirOnly ? p.slice(0, -1) : p;
   const anchored = body.includes('/');
-  const what = kind === 'sparse' ? (negate ? 'do not check out' : 'check out') : negate ? 're-include (not ignored)' : 'ignore';
-  const where = anchored ? 'relative to the repository root' : 'at any depth';
-  const wild = /[*?[]/.test(body) ? (body.includes('**') ? ', "**" matches any number of directories' : ', with wildcards') : '';
-  r.note = `${what} ${dirOnly ? 'directories' : 'files and directories'} matching "${body}" ${where}${wild}${parts.length ? `; ${parts.join(', ')}` : ''}`;
+  const what = kind === 'sparse' ? (negate ? T`do not check out` : T`check out`) : negate ? T`re-include (not ignored)` : T`ignore`;
+  const where = anchored ? T`relative to the repository root` : T`at any depth`;
+  const wild = /[*?[]/.test(body) ? (body.includes('**') ? T`, "**" matches any number of directories` : T`, with wildcards`) : '';
+  r.note = T`${what} ${dirOnly ? T`directories` : T`files and directories`} matching "${body}" ${where}${wild}${parts.length ? `; ${parts.join(', ')}` : ''}`;
 }
 
 function attributesRow(r: StateRow): void {
   const raw = r.raw.replace(/\r$/, '');
   if (!raw.trim()) {
-    r.note = 'blank';
+    r.note = T`blank`;
     return;
   }
   if (raw.trimStart().startsWith('#')) {
-    r.note = 'comment';
+    r.note = T`comment`;
     return;
   }
   const [pattern, ...attrs] = raw.trim().split(/\s+/);
-  const explain = attrs.map((a) => a.startsWith('-') ? `${a.slice(1)} unset` : a.startsWith('!') ? `${a.slice(1)} unspecified`
-    : a.includes('=') ? `${a.split('=')[0]} = "${a.slice(a.indexOf('=') + 1)}"` : `${a} set`);
+  const explain = attrs.map((a) => a.startsWith('-') ? T`${a.slice(1)} unset` : a.startsWith('!') ? T`${a.slice(1)} unspecified`
+    : a.includes('=') ? `${a.split('=')[0]} = "${a.slice(a.indexOf('=') + 1)}"` : T`${a} set`);
   const macro = /^\[attr\](.+)$/.exec(pattern);
-  r.note = macro ? `macro "${macro[1]}" stands for: ${explain.join(', ')}` : `paths matching "${pattern}": ${explain.join(', ') || '(no attributes)'}`;
+  r.note = macro ? T`macro "${macro[1]}" stands for: ${explain.join(', ')}` : T`paths matching "${pattern}": ${explain.join(', ') || T`(no attributes)`}`;
 }
 
 function messageRows(rows: StateRow[], cc: string): string[] {
@@ -411,16 +423,16 @@ function messageRows(rows: StateRow[], cc: string): string[] {
   for (const r of rows) {
     const t = r.raw.replace(/\r$/, '');
     if (cut) {
-      r.note = 'below the scissors line: removed';
+      r.note = T`below the scissors line: removed`;
       continue;
     }
     if (t === `${cc} ------------------------ >8 ------------------------`) {
-      r.note = 'scissors line: this line and everything below it is removed from the message';
+      r.note = T`scissors line: this line and everything below it is removed from the message`;
       cut = true;
       continue;
     }
     if (t.startsWith(cc)) {
-      r.note = `comment: removed from the message (lines starting with "${cc}")`;
+      r.note = T`comment: removed from the message (lines starting with "${cc}")`;
       continue;
     }
     kept.push(r);
@@ -443,29 +455,30 @@ function messageRows(rows: StateRow[], cc: string): string[] {
   for (const r of kept) {
     if (!seenSubject) {
       if (!r.raw.trim()) {
-        r.note = 'blank: removed (leading blank lines)';
+        r.note = T`blank: removed (leading blank lines)`;
         continue;
       }
       seenSubject = true;
       subject = r.raw;
-      r.note = 'subject (first line): shown by `git log --oneline`';
+      r.note = T`subject (first line): shown by \`git log --oneline\``;
       continue;
     }
     if (!r.raw.trim()) {
-      r.note = !blankAfterSubject && bodyLines === 0 ? 'blank line separating the subject from the body' : 'blank';
+      r.note = !blankAfterSubject && bodyLines === 0 ? T`blank line separating the subject from the body` : T`blank`;
       blankAfterSubject = true;
       continue;
     }
     if (isTrailers && lastPara.includes(r)) {
-      r.note = `trailer "${r.raw.slice(0, r.raw.indexOf(':'))}"`;
+      r.note = T`trailer "${r.raw.slice(0, r.raw.indexOf(':'))}"`;
+      r.role = 'trailer';
     } else {
-      r.note = 'body';
+      r.note = T`body`;
       bodyLines++;
     }
   }
-  summary.push(subject !== undefined ? `Subject: ${subject}` : 'No message text (only comments or blank lines): git would abort the commit.');
+  summary.push(subject !== undefined ? T`Subject: ${subject}` : T`No message text (only comments or blank lines): git would abort the commit.`);
   if (subject !== undefined) {
-    summary.push(`Body: ${bodyLines} line(s)${isTrailers ? `, trailers: ${lastPara.map((r) => r.raw.slice(0, r.raw.indexOf(':'))).join(', ')}` : ''}`);
+    summary.push(T`Body: ${bodyLines} line(s)${isTrailers ? T`, trailers: ${lastPara.map((r) => r.raw.slice(0, r.raw.indexOf(':'))).join(', ')}` : ''}`);
   }
   return summary;
 }
@@ -480,35 +493,35 @@ function patchRows(rows: StateRow[], ctx: StateContext): { files: string[]; adde
     let m: RegExpExecArray | null;
     if ((m = /^diff --git a\/(.+) b\/(.+)$/.exec(t))) {
       files.push(m[2]);
-      r.note = `start of the changes to ${m[2]}`;
+      r.note = T`start of the changes to ${m[2]}`;
       inHunk = false;
     } else if ((m = /^index ([0-9a-f]+)\.\.([0-9a-f]+)(?: (\d+))?$/.exec(t))) {
       const a = objectNote(m[1], ctx);
       const b = objectNote(m[2], ctx);
-      r.note = `blob before ${m[1]}${a ? ` (${a})` : ''}, blob after ${m[2]}${b ? ` (${b})` : ''}${m[3] ? `, mode ${m[3]}` : ''}`;
+      r.note = T`blob before ${m[1]}${a ? ` (${a})` : ''}, blob after ${m[2]}${b ? ` (${b})` : ''}${m[3] ? T`, mode ${m[3]}` : ''}`;
     } else if (!inHunk && /^(new|deleted) file mode \d+$/.test(t)) {
-      r.note = t.startsWith('new') ? 'file added' : 'file deleted';
+      r.note = t.startsWith('new') ? T`file added` : T`file deleted`;
     } else if (!inHunk && /^(old|new) mode \d+$/.test(t)) {
-      r.note = 'mode change';
+      r.note = T`mode change`;
     } else if (!inHunk && /^(rename|copy) (from|to) /.test(t)) {
-      r.note = 'rename / copy';
+      r.note = T`rename / copy`;
     } else if (!inHunk && /^similarity index \d+%$/.test(t)) {
-      r.note = 'how similar the renamed file is';
+      r.note = T`how similar the renamed file is`;
     } else if (!inHunk && t.startsWith('--- ')) {
-      r.note = 'old file name';
+      r.note = T`old file name`;
     } else if (!inHunk && t.startsWith('+++ ')) {
-      r.note = 'new file name';
+      r.note = T`new file name`;
     } else if ((m = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(t))) {
-      r.note = `hunk: old lines ${m[1]}+${m[2] ?? 1}, new lines ${m[3]}+${m[4] ?? 1}`;
+      r.note = T`hunk: old lines ${m[1]}+${m[2] ?? 1}, new lines ${m[3]}+${m[4] ?? 1}`;
       inHunk = true;
     } else if (inHunk && t.startsWith('+')) {
       added++;
     } else if (inHunk && t.startsWith('-')) {
       removed++;
     } else if (t === '\\ No newline at end of file') {
-      r.note = 'the line above has no newline at the end';
+      r.note = T`the line above has no newline at the end`;
     } else if (/^Binary files /.test(t) || t === 'GIT binary patch') {
-      r.note = 'binary change';
+      r.note = T`binary change`;
     }
   }
   return { files, added, removed };
@@ -525,23 +538,23 @@ function mboxRows(rows: StateRow[], ctx: StateContext, cc: string): string[] {
     let m: RegExpExecArray | null;
     if (state === 'headers') {
       if (r.line === 1 && (m = /^From ([0-9a-f]{40}|[0-9a-f]{64}) (.+)$/.exec(t))) {
-        r.note = withObject(`mbox separator: the commit this patch was made from (the date "${m[2]}" is a fixed marker)`, m[1], ctx);
+        r.note = withObject(T`mbox separator: the commit this patch was made from (the date "${m[2]}" is a fixed marker)`, m[1], ctx);
       } else if (!t.trim()) {
-        r.note = 'end of the mail headers';
+        r.note = T`end of the mail headers`;
         state = 'message';
       } else if ((m = /^([A-Za-z-]+): /.exec(t))) {
         if (m[1] === 'Subject') {
           subject = t.slice(9).replace(/^\[PATCH[^\]]*\]\s*/, '');
         }
-        r.note = `mail header ${m[1]}${m[1] === 'Subject' ? ' (becomes the commit subject, "[PATCH]" removed)' : m[1] === 'From' ? ' (becomes the author)' : m[1] === 'Date' ? ' (becomes the author date)' : ''}`;
+        r.note = T`mail header ${m[1]}${m[1] === 'Subject' ? T` (becomes the commit subject, "[PATCH]" removed)` : m[1] === 'From' ? T` (becomes the author)` : m[1] === 'Date' ? T` (becomes the author date)` : ''}`;
       } else if (/^\s/.test(t)) {
-        r.note = 'header continued';
+        r.note = T`header continued`;
       }
       continue;
     }
     if (state === 'message') {
       if (t === '---') {
-        r.note = 'end of the message; a diffstat follows';
+        r.note = T`end of the message; a diffstat follows`;
         state = 'stat';
       } else if (t.startsWith('diff --git ')) {
         state = 'diff';
@@ -552,16 +565,16 @@ function mboxRows(rows: StateRow[], ctx: StateContext, cc: string): string[] {
       continue;
     }
     if (state === 'sig') {
-      r.note = 'signature (usually the git version): ignored';
+      r.note = T`signature (usually the git version): ignored`;
       continue;
     }
     if (state === 'stat' && !t.startsWith('diff --git ')) {
-      r.note = 'diffstat (ignored when applying)';
+      r.note = T`diffstat (ignored when applying)`;
       continue;
     }
     state = 'diff';
     if (t === '-- ') {
-      r.note = 'signature separator: the rest is ignored';
+      r.note = T`signature separator: the rest is ignored`;
       state = 'sig';
       continue;
     }
@@ -569,15 +582,16 @@ function mboxRows(rows: StateRow[], ctx: StateContext, cc: string): string[] {
   }
   const body = messageRows(msg, cc);
   if (subject !== undefined) {
-    summary.push(`Subject: ${subject}`);
-    summary.push(`Body: ${msg.filter((r) => r.note === 'body' || r.note?.startsWith('subject') || r.note?.startsWith('trailer')).length} line(s) after the headers`);
+    summary.push(T`Subject: ${subject}`);
+    const isComment = (r: StateRow) => r.raw.startsWith(cc);
+    summary.push(T`Body: ${msg.filter((r) => r.raw.trim() && !isComment(r)).length} line(s) after the headers`);
     // In a mail the first message line is part of the body, not the subject.
-    msg.forEach((r) => (r.note = r.raw.trim() ? (r.note?.startsWith('trailer') ? r.note : 'message body') : 'blank'));
+    msg.forEach((r) => (r.note = r.raw.trim() ? (r.role === 'trailer' || isComment(r) ? r.note : T`message body`) : T`blank`));
   } else {
     summary.push(...body);
   }
   const p = patchRows(diff, ctx);
-  summary.push(`Changes: ${p.files.length} file(s), +${p.added} -${p.removed} lines${p.files.length ? `: ${p.files.join(', ')}` : ''}`);
+  summary.push(T`Changes: ${p.files.length} file(s), +${p.added} -${p.removed} lines${p.files.length ? `: ${p.files.join(', ')}` : ''}`);
   return summary;
 }
 
@@ -612,12 +626,12 @@ export function decodeAs(spec: StateFileSpec, buf: Buffer, ctx: StateContext = {
     if (OID_RE.test(v)) {
       r.note = withObject(what, v, ctx);
     } else if (ABBREV_RE.test(v)) {
-      r.note = withObject(`${what} (abbreviated)`, v, ctx);
+      r.note = withObject(T`${what} (abbreviated)`, v, ctx);
     } else if (v) {
       r.note = what;
-      r.warnings = ['not an object id'];
+      r.warnings = [T`not an object id`];
     } else {
-      r.note = 'blank';
+      r.note = T`blank`;
     }
   };
 
@@ -625,62 +639,62 @@ export function decodeAs(spec: StateFileSpec, buf: Buffer, ctx: StateContext = {
     case 'description': {
       const text = buf.toString('utf8').trim();
       sum.push(text.startsWith('Unnamed repository')
-        ? 'Not set: this is the default text written by `git init`.'
-        : `Description: ${text || '(empty)'}`);
-      rows.forEach((r) => (r.note = r.raw.startsWith('Unnamed repository') ? 'default text from git init' : 'description text'));
+        ? T`Not set: this is the default text written by \`git init\`.`
+        : T`Description: ${text || T`(empty)`}`);
+      rows.forEach((r) => (r.note = r.raw.startsWith('Unnamed repository') ? T`default text from git init` : T`description text`));
       break;
     }
     case 'exclude':
     case 'sparse': {
       rows.forEach((r) => patternRow(r, spec.kind as 'exclude' | 'sparse'));
-      const pats = rows.filter((r) => r.note && r.note !== 'blank' && r.note !== 'comment');
-      sum.push(`${pats.length} pattern(s)${pats.length === 0 ? (spec.kind === 'exclude' ? ': nothing is ignored by this file' : '') : ''}`);
+      const pats = rows.filter((r) => r.raw.trim() && !r.raw.startsWith('#'));
+      sum.push(T`${pats.length} pattern(s)${pats.length === 0 ? (spec.kind === 'exclude' ? T`: nothing is ignored by this file` : '') : ''}`);
       if (spec.kind === 'sparse') {
         const t = content.map((c) => c.trim()).filter(Boolean);
         if (t[0] === '/*' && t[1] === '!/*/') {
           // "/X/" followed by "!/X/*/" is a parent of a checked-out directory: only its own files.
           const parents = new Set(t.filter((x) => /^!\/.+\/\*\/$/.test(x)).map((x) => x.slice(1, -2)));
           const dirs = t.slice(2).filter((x) => !x.startsWith('!') && x.endsWith('/') && !parents.has(x));
-          sum.push('Cone mode layout: files at the top level are always checked out; then whole directories are added.');
-          sum.push(`Directories checked out: ${dirs.length ? dirs.join(', ') : '(none, only top-level files)'}`);
+          sum.push(T`Cone mode layout: files at the top level are always checked out; then whole directories are added.`);
+          sum.push(T`Directories checked out: ${dirs.length ? dirs.join(', ') : T`(none, only top-level files)`}`);
           for (const r of rows) {
             const x = r.raw.trim();
             if (x === '/*') {
-              r.note = 'cone: every file at the top level';
+              r.note = T`cone: every file at the top level`;
             } else if (x === '!/*/') {
-              r.note = 'cone: but no directory at the top level (except those added below)';
+              r.note = T`cone: but no directory at the top level (except those added below)`;
             } else if (/^\/.+\/\*$/.test(x)) {
-              r.note = `cone: files directly in ${x.slice(1, -2)}/ (a parent of a checked-out directory)`;
+              r.note = T`cone: files directly in ${x.slice(1, -2)}/ (a parent of a checked-out directory)`;
             } else if (/^!\/.+\/\*\/$/.test(x)) {
-              r.note = `cone: but not the other directories inside ${x.slice(2, -3)}/`;
+              r.note = T`cone: but not the other directories inside ${x.slice(2, -3)}/`;
             } else if (parents.has(x)) {
-              r.note = `cone: files directly in ${x.slice(1, -1)}/ (a parent of a checked-out directory)`;
+              r.note = T`cone: files directly in ${x.slice(1, -1)}/ (a parent of a checked-out directory)`;
             } else if (/^\/.+\/$/.test(x)) {
-              r.note = `cone: the whole directory ${x.slice(1, -1)}/`;
+              r.note = T`cone: the whole directory ${x.slice(1, -1)}/`;
             }
           }
         } else {
-          sum.push('Non-cone layout: every pattern is matched like .gitignore (slower for big repositories).');
+          sum.push(T`Non-cone layout: every pattern is matched like .gitignore (slower for big repositories).`);
         }
       }
       break;
     }
     case 'attributes': {
       rows.forEach(attributesRow);
-      sum.push(`${rows.filter((r) => r.note && r.note !== 'blank' && r.note !== 'comment').length} attribute line(s)`);
+      sum.push(T`${rows.filter((r) => r.raw.trim() && !r.raw.trimStart().startsWith('#')).length} attribute line(s)`);
       break;
     }
     case 'hook': {
-      const sample = /\.sample$/.test(spec.title);
+      const sample = spec.sample === true;
       const exec = ctx.mode !== undefined ? (ctx.mode & 0o111) !== 0 : undefined;
       const shebang = content[0]?.startsWith('#!') ? content[0].slice(2).trim() : undefined;
       sum.push(spec.about);
-      sum.push(sample ? 'Inactive: files ending in .sample are never run. Remove ".sample" (and keep it executable) to enable it.'
-        : exec === false ? 'Not executable: git ignores it (and prints a hint) until you chmod +x it.'
-          : exec ? 'Active: git runs this file.' : '');
-      sum.push(`Interpreter: ${shebang ?? '(no #! line: run by the shell)'}  ${rows.length} line(s)`);
+      sum.push(sample ? T`Inactive: files ending in .sample are never run. Remove ".sample" (and keep it executable) to enable it.`
+        : exec === false ? T`Not executable: git ignores it (and prints a hint) until you chmod +x it.`
+          : exec ? T`Active: git runs this file.` : '');
+      sum.push(T`Interpreter: ${shebang ?? T`(no #! line: run by the shell)`}  ${rows.length} line(s)`);
       if (rows[0] && shebang) {
-        rows[0].note = 'interpreter line (#!)';
+        rows[0].note = T`interpreter line (#!)`;
       }
       break;
     }
@@ -688,9 +702,9 @@ export function decodeAs(spec: StateFileSpec, buf: Buffer, ctx: StateContext = {
       sum.push(...messageRows(rows, cc));
       break;
     case 'mergeMode':
-      rows.forEach((r) => (r.note = r.raw === 'no-ff' ? '--no-ff: always make a merge commit' : 'merge option'));
-      sum.push(content.includes('no-ff') ? 'The merge was started with --no-ff: the commit will be a merge commit even if a fast-forward was possible.'
-        : buf.length === 0 ? 'Empty: no special options.' : `Options: ${content.join(' ')}`);
+      rows.forEach((r) => (r.note = r.raw === 'no-ff' ? T`--no-ff: always make a merge commit` : T`merge option`));
+      sum.push(content.includes('no-ff') ? T`The merge was started with --no-ff: the commit will be a merge commit even if a fast-forward was possible.`
+        : buf.length === 0 ? T`Empty: no special options.` : T`Options: ${content.join(' ')}`);
       break;
     case 'todo': {
       rows.forEach((r) => todoRow(r, ctx, cc));
@@ -700,43 +714,43 @@ export function decodeAs(spec: StateFileSpec, buf: Buffer, ctx: StateContext = {
         const name = TODO_COMMANDS[r.raw.trim().split(/\s+/)[0]]?.[0] ?? '?';
         counts.set(name, (counts.get(name) ?? 0) + 1);
       }
-      sum.push(`${steps.length} step(s)${counts.size ? `: ${[...counts].map(([k, v]) => `${v} ${k}`).join(', ')}` : ''}`);
+      sum.push(T`${steps.length} step(s)${counts.size ? `: ${[...counts].map(([k, v]) => `${v} ${k}`).join(', ')}` : ''}`);
       break;
     }
     case 'oid':
-      rows.forEach((r) => oidCheck(r, 'object id'));
-      sum.push(nonEmpty[0] ? withObject(`Points to ${nonEmpty[0].raw.trim()}`, nonEmpty[0].raw.trim(), ctx) : 'Empty.');
+      rows.forEach((r) => oidCheck(r, T`object id`));
+      sum.push(nonEmpty[0] ? withObject(T`Points to ${nonEmpty[0].raw.trim()}`, nonEmpty[0].raw.trim(), ctx) : T`Empty.`);
       break;
     case 'oidList':
     case 'shallow': {
-      rows.forEach((r) => oidCheck(r, spec.kind === 'shallow' ? 'commit treated as having no parents' : 'object id'));
-      sum.push(`${nonEmpty.length} object id(s)`);
+      rows.forEach((r) => oidCheck(r, spec.kind === 'shallow' ? T`commit treated as having no parents` : T`object id`));
+      sum.push(T`${nonEmpty.length} object id(s)`);
       break;
     }
     case 'graphChain':
-      rows.forEach((r, i) => (r.note = r.raw.trim() ? `layer ${i + 1}${i === 0 ? ' (base)' : ''}: file named by this hash` : 'blank'));
-      sum.push(`${nonEmpty.length} layer(s)`);
+      rows.forEach((r, i) => (r.note = r.raw.trim() ? T`layer ${i + 1}${i === 0 ? T` (base)` : ''}: file named by this hash` : T`blank`));
+      sum.push(T`${nonEmpty.length} layer(s)`);
       break;
     case 'refName': {
       const v = content[0]?.trim() ?? '';
-      rows.forEach((r) => (r.note = OID_RE.test(r.raw.trim()) ? withObject('object id (detached HEAD)', r.raw.trim(), ctx)
-        : r.raw.trim() === 'detached HEAD' ? 'no branch: HEAD was detached' : r.raw.trim() ? 'ref name' : 'blank'));
-      sum.push(`Value: ${v || '(empty)'}`);
+      rows.forEach((r) => (r.note = OID_RE.test(r.raw.trim()) ? withObject(T`object id (detached HEAD)`, r.raw.trim(), ctx)
+        : r.raw.trim() === 'detached HEAD' ? T`no branch: HEAD was detached` : r.raw.trim() ? T`ref name` : T`blank`));
+      sum.push(T`Value: ${v || T`(empty)`}`);
       break;
     }
     case 'number':
       rows.forEach((r) => {
-        r.note = /^\s*\d+\s*$/.test(r.raw) ? 'decimal number' : r.raw ? 'value' : 'blank';
+        r.note = /^\s*\d+\s*$/.test(r.raw) ? T`decimal number` : r.raw ? T`value` : T`blank`;
       });
-      sum.push(`Value: ${content.join(' ').trim() || '(empty)'}`);
+      sum.push(T`Value: ${content.join(' ').trim() || T`(empty)`}`);
       break;
     case 'flag':
-      sum.push(buf.length === 0 ? 'Empty file: only its presence matters (it means "yes").' : `Value: ${content.join(' ').trim()}`);
-      rows.forEach((r) => (r.note = r.raw === 't' ? '"t" = true' : r.raw === 'f' ? '"f" = false' : 'value'));
+      sum.push(buf.length === 0 ? T`Empty file: only its presence matters (it means "yes").` : T`Value: ${content.join(' ').trim()}`);
+      rows.forEach((r) => (r.note = r.raw === 't' ? T`"t" = true` : r.raw === 'f' ? T`"f" = false` : T`value`));
       break;
     case 'value':
-      sum.push(`Value: ${content.join(' ').trim() || '(empty)'}`);
-      rows.forEach((r) => (r.note = 'value'));
+      sum.push(T`Value: ${content.join(' ').trim() || T`(empty)`}`);
+      rows.forEach((r) => (r.note = T`value`));
       break;
     case 'authorScript': {
       for (const r of rows) {
@@ -751,7 +765,7 @@ export function decodeAs(spec: StateFileSpec, buf: Buffer, ctx: StateContext = {
           r.note = note;
           sum.push(note);
         } else {
-          r.note = r.raw ? 'unknown line' : 'blank';
+          r.note = r.raw ? T`unknown line` : T`blank`;
         }
       }
       break;
@@ -759,20 +773,20 @@ export function decodeAs(spec: StateFileSpec, buf: Buffer, ctx: StateContext = {
     case 'rewritten':
       for (const r of rows) {
         const [a, b] = r.raw.trim().split(/\s+/);
-        r.note = a && b ? `${objectNote(a, ctx) ? `old ${a} (${objectNote(a, ctx)})` : `old ${a}`} was replaced by new ${b}${objectNote(b, ctx) ? ` (${objectNote(b, ctx)})` : ''}` : r.raw ? 'unknown line' : 'blank';
+        r.note = a && b ? T`${objectNote(a, ctx) ? T`old ${a} (${objectNote(a, ctx)})` : T`old ${a}`} was replaced by new ${b}${objectNote(b, ctx) ? ` (${objectNote(b, ctx)})` : ''}` : r.raw ? T`unknown line` : T`blank`;
       }
-      sum.push(`${nonEmpty.length} rewritten commit(s)`);
+      sum.push(T`${nonEmpty.length} rewritten commit(s)`);
       break;
     case 'updateRefs':
       rows.forEach((r, i) => {
-        r.note = !r.raw ? 'blank' : i % 3 === 0 ? 'ref to update' : i % 3 === 1 ? withObject('its value before the rebase', r.raw, ctx)
-          : withObject('its new value (all zeros until known)', r.raw, ctx);
+        r.note = !r.raw ? T`blank` : i % 3 === 0 ? T`ref to update` : i % 3 === 1 ? withObject(T`its value before the rebase`, r.raw, ctx)
+          : withObject(T`its new value (all zeros until known)`, r.raw, ctx);
       });
-      sum.push(`${Math.floor(nonEmpty.length / 3)} ref(s)`);
+      sum.push(T`${Math.floor(nonEmpty.length / 3)} ref(s)`);
       break;
     case 'patch': {
       const p = patchRows(rows, ctx);
-      sum.push(`${p.files.length} file(s), +${p.added} -${p.removed} lines${p.files.length ? `: ${p.files.join(', ')}` : ''}`);
+      sum.push(T`${p.files.length} file(s), +${p.added} -${p.removed} lines${p.files.length ? `: ${p.files.join(', ')}` : ''}`);
       break;
     }
     case 'mbox':
@@ -781,7 +795,7 @@ export function decodeAs(spec: StateFileSpec, buf: Buffer, ctx: StateContext = {
     case 'amInfo':
       for (const r of rows) {
         const m = /^(Author|Email|Subject|Date): ?(.*)$/.exec(r.raw);
-        r.note = m ? `${m[1].toLowerCase()}` : r.raw ? 'unknown line' : 'blank';
+        r.note = m ? `${m[1].toLowerCase()}` : r.raw ? T`unknown line` : T`blank`;
         if (m) {
           sum.push(`${m[1]}: ${m[2]}`);
         }
@@ -792,91 +806,91 @@ export function decodeAs(spec: StateFileSpec, buf: Buffer, ctx: StateContext = {
         const t = r.raw;
         let m: RegExpExecArray | null;
         if ((m = /^# (bad|good|new|old|skip|[a-z-]+): \[([0-9a-f]+)\] (.*)$/.exec(t))) {
-          r.note = withObject(`comment: commit marked ${m[1]}`, m[2], ctx);
+          r.note = withObject(T`comment: commit marked ${m[1]}`, m[2], ctx);
         } else if ((m = /^# first (bad|new|[a-z-]+) commit: \[([0-9a-f]+)\]/.exec(t))) {
-          r.note = withObject('comment: the commit bisect found', m[2], ctx);
-          sum.push(`Result: first ${m[1]} commit ${m[2]}`);
+          r.note = withObject(T`comment: the commit bisect found`, m[2], ctx);
+          sum.push(T`Result: first ${m[1]} commit ${m[2]}`);
         } else if (t.startsWith('#')) {
-          r.note = 'comment';
+          r.note = T`comment`;
         } else if ((m = /^git bisect (\S+)/.exec(t))) {
-          r.note = `command: git bisect ${m[1]} (replayed by \`git bisect replay\`)`;
+          r.note = T`command: git bisect ${m[1]} (replayed by \`git bisect replay\`)`;
         } else {
-          r.note = t ? 'unknown line' : 'blank';
+          r.note = t ? T`unknown line` : T`blank`;
         }
       }
       sum.unshift(`${rows.filter((r) => r.raw.startsWith('git bisect')).length} bisect command(s)`);
       break;
     case 'bisectTerms':
-      rows.forEach((r, i) => (r.note = i === 0 ? 'word for the "bad" (newer) side' : i === 1 ? 'word for the "good" (older) side' : 'extra line'));
-      sum.push(`Terms: ${content[0] ?? '?'} / ${content[1] ?? '?'}`);
+      rows.forEach((r, i) => (r.note = i === 0 ? T`word for the "bad" (newer) side` : i === 1 ? T`word for the "good" (older) side` : T`extra line`));
+      sum.push(T`Terms: ${content[0] ?? '?'} / ${content[1] ?? '?'}`);
       break;
     case 'infoPacks':
       for (const r of rows) {
         const m = /^P (\S+)$/.exec(r.raw);
-        r.note = m ? `pack ${m[1]}` : !r.raw ? 'blank line: end of the list' : 'unknown line';
+        r.note = m ? T`pack ${m[1]}` : !r.raw ? T`blank line: end of the list` : T`unknown line`;
       }
-      sum.push(`${rows.filter((r) => r.raw.startsWith('P ')).length} pack(s)`);
+      sum.push(T`${rows.filter((r) => r.raw.startsWith('P ')).length} pack(s)`);
       break;
     case 'alternates':
       for (const r of rows) {
         const t = r.raw.trim();
         if (!t) {
-          r.note = 'blank';
+          r.note = T`blank`;
         } else if (t.startsWith('#')) {
-          r.note = 'comment';
+          r.note = T`comment`;
         } else {
           const unq = t.startsWith('"') ? JSON.parse(t) as string : t;
           const abs = /^[a-z]+:\/\//.test(unq) || !ctx.fileDir ? unq : path.resolve(ctx.fileDir, '..', unq);
-          r.note = `object directory${abs !== unq ? ` (resolved from the objects directory: ${abs})` : ''}`;
-          sum.push(`Borrows objects from ${abs}`);
+          r.note = T`object directory${abs !== unq ? T` (resolved from the objects directory: ${abs})` : ''}`;
+          sum.push(T`Borrows objects from ${abs}`);
         }
       }
       if (!sum.length) {
-        sum.push('No alternates.');
+        sum.push(T`No alternates.`);
       }
       break;
     case 'keep':
       sum.push(spec.about);
-      sum.push(buf.length ? `Reason: ${buf.toString('utf8').trim()}` : 'Empty: no reason recorded (e.g. made by git repack --keep-pack or by hand).');
-      rows.forEach((r) => (r.note = 'reason text'));
+      sum.push(buf.length ? T`Reason: ${buf.toString('utf8').trim()}` : T`Empty: no reason recorded (e.g. made by git repack --keep-pack or by hand).`);
+      rows.forEach((r) => (r.note = T`reason text`));
       break;
     case 'promisor':
       sum.push(spec.about);
       for (const r of rows) {
         const m = /^([0-9a-f]{40}|[0-9a-f]{64}) (.+)$/.exec(r.raw);
-        r.note = m ? withObject(`ref ${m[2]} pointed here when this pack was fetched`, m[1], ctx) : r.raw ? 'unknown line' : 'blank';
+        r.note = m ? withObject(T`ref ${m[2]} pointed here when this pack was fetched`, m[1], ctx) : r.raw ? T`unknown line` : T`blank`;
       }
-      sum.push(buf.length ? `${nonEmpty.length} ref(s) recorded` : 'Empty: no refs recorded.');
+      sum.push(buf.length ? T`${nonEmpty.length} ref(s) recorded` : T`Empty: no refs recorded.`);
       break;
     case 'infoRefs':
       for (const r of rows) {
         const m = /^([0-9a-f]{40}|[0-9a-f]{64})\t(.+)$/.exec(r.raw);
-        r.note = m ? withObject(m[2].endsWith('^{}') ? `${m[2].slice(0, -3)} peeled (what the tag points to)` : `ref ${m[2]}`, m[1], ctx)
-          : r.raw ? 'unknown line' : 'blank';
+        r.note = m ? withObject(m[2].endsWith('^{}') ? T`${m[2].slice(0, -3)} peeled (what the tag points to)` : T`ref ${m[2]}`, m[1], ctx)
+          : r.raw ? T`unknown line` : T`blank`;
       }
-      sum.push(`${nonEmpty.length} line(s)`);
+      sum.push(T`${nonEmpty.length} line(s)`);
       break;
     case 'grafts':
       for (const r of rows) {
         const [c, ...parents] = r.raw.trim().split(/\s+/);
-        r.note = !c ? 'blank' : c.startsWith('#') ? 'comment' : withObject(`commit ${c} gets ${parents.length ? `parents ${parents.join(', ')}` : 'no parents'}`, c, ctx);
+        r.note = !c ? T`blank` : c.startsWith('#') ? T`comment` : withObject(T`commit ${c} gets ${parents.length ? T`parents ${parents.join(', ')}` : T`no parents`}`, c, ctx);
       }
       break;
     case 'pathLink':
       for (const r of rows) {
         const t = r.raw.trim();
         const abs = ctx.fileDir && t ? path.resolve(ctx.fileDir, t) : t;
-        r.note = t ? `path${abs !== t ? ` (resolved: ${abs})` : ''}` : 'blank';
+        r.note = t ? T`path${abs !== t ? T` (resolved: ${abs})` : ''}` : T`blank`;
         if (t) {
-          sum.push(`Points to ${abs}`);
+          sum.push(T`Points to ${abs}`);
         }
       }
       break;
     case 'text':
       if (rows.length === 0 && buf.length) {
-        sum.push(`Binary or NUL-separated content (${buf.length} bytes): open the raw file to see it.`);
+        sum.push(T`Binary or NUL-separated content (${buf.length} bytes): open the raw file to see it.`);
       } else {
-        sum.push(buf.length ? `${rows.length} line(s)` : 'Empty file.');
+        sum.push(buf.length ? T`${rows.length} line(s)` : T`Empty file.`);
       }
       break;
   }
@@ -897,14 +911,14 @@ export function formatStateDoc(doc: StateDoc, opts: { name?: string; maxRows?: n
   const rule = '='.repeat(78);
   const max = opts.maxRows ?? 20000;
   const at = (n: number) => `@0x${n.toString(16).padStart(8, '0')}`;
-  L.push(`# ${doc.spec.title}${opts.name ? ` (${opts.name})` : ''} — decoded view`);
-  L.push('# This view has three parts:');
-  L.push('#   PART 1  SUMMARY      what the file means (made by this viewer, not stored in the file)');
-  L.push('#   PART 2  FILE LAYOUT  every line of the file, in file order, with its byte offset');
-  L.push(RAW_TEXT_INTRO);
+  L.push(T`# ${doc.spec.title}${opts.name ? ` (${opts.name})` : ''} — decoded view`);
+  L.push(T`# This view has three parts:`);
+  L.push(T`#   PART 1  SUMMARY      what the file means (made by this viewer, not stored in the file)`);
+  L.push(T`#   PART 2  FILE LAYOUT  every line of the file, in file order, with its byte offset`);
+  L.push(rawTextIntro());
   L.push('');
   L.push(rule);
-  L.push('PART 1  SUMMARY  (made by this viewer)');
+  L.push(T`PART 1  SUMMARY  (made by this viewer)`);
   L.push(rule);
   for (const line of doc.summary.filter(Boolean)) {
     L.push(line);
@@ -912,30 +926,30 @@ export function formatStateDoc(doc: StateDoc, opts: { name?: string; maxRows?: n
   L.push('');
   L.push('');
   L.push(rule);
-  L.push('PART 2  FILE LAYOUT  (everything stored in the file, in byte order)');
-  L.push('#   @0x... = byte offset from the start of the file; L<n> = line number');
-  L.push('#   each line is shown as stored; text in (parentheses) after it is an interpretation');
+  L.push(T`PART 2  FILE LAYOUT  (everything stored in the file, in byte order)`);
+  L.push(T`#   @0x... = byte offset from the start of the file; L<n> = line number`);
+  L.push(T`#   each line is shown as stored; text in (parentheses) after it is an interpretation`);
   L.push(rule);
   L.push('');
   if (doc.fileSize === 0) {
-    L.push('(empty file: 0 bytes)');
+    L.push(T`(empty file: 0 bytes)`);
   } else if (doc.rows.length === 0) {
-    L.push(`(${doc.fileSize} bytes that are not line-based text; use Open Raw File)`);
+    L.push(T`(${doc.fileSize} bytes that are not line-based text; use Open Raw File)`);
   }
   const width = Math.min(60, Math.max(0, ...doc.rows.slice(0, max).map((r) => r.raw.length)));
   for (const r of doc.rows.slice(0, max)) {
     const text = /[\x00-\x08\x0b-\x1f\x7f]/.test(r.raw) ? JSON.stringify(r.raw) : r.raw;
     const head = `${at(r.offset)} L${String(r.line).padEnd(4)} `;
-    const tail = [r.note, r.hasNewline ? '' : 'no newline at the end of the file'].filter(Boolean).join('; ');
+    const tail = [r.note, r.hasNewline ? '' : T`no newline at the end of the file`].filter(Boolean).join('; ');
     L.push(tail ? `${head}${text.padEnd(width)}   (${tail})` : `${head}${text}`);
     for (const w of r.warnings ?? []) {
-      L.push(`            WARNING: ${w}`);
+      L.push(T`            WARNING: ${w}`);
     }
   }
   if (doc.rows.length > max) {
-    L.push(`... (${doc.rows.length - max} more lines not shown)`);
+    L.push(T`... (${doc.rows.length - max} more lines not shown)`);
   }
-  L.push(`(end of file at ${at(doc.fileSize)})`);
+  L.push(T`(end of file at ${at(doc.fileSize)})`);
   L.push(...rawTextSection(doc.source));
   L.push('');
   return L.join('\n');

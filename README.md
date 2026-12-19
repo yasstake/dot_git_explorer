@@ -86,6 +86,10 @@ A VS Code extension that shows the contents of your workspace's `.git` directory
 - Multi-root workspaces: one root node per repository.
 - Auto refresh when files are created/deleted under `.git`; manual Refresh button.
 - Context menu: Reveal in File Explorer, Copy Path.
+- Display language: English or Japanese (日本語). Use the globe button on the view title
+  (Select Display Language) or the setting `dotGitExplorer.language` (`auto` follows VS Code's
+  display language). Only the viewer's own words change; stored file contents are never translated.
+  Command and view names follow VS Code's display language.
 
 ## Development
 

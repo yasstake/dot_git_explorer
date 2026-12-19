@@ -1,3 +1,4 @@
+import { T } from './git/i18n';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { renderStateFile } from './stateRender';
@@ -25,7 +26,7 @@ export class StateViewProvider implements vscode.TextDocumentContentProvider, vs
     try {
       return await renderStateFile(gitDir, filePath);
     } catch (err) {
-      return `Could not decode ${filePath}\n\n${err instanceof Error ? err.message : String(err)}\n`;
+      return T`Could not decode ${filePath}\n\n${err instanceof Error ? err.message : String(err)}\n`;
     }
   }
 
