@@ -1,6 +1,6 @@
 # Dot Git Explorer
 
-**English** | [日本語](#日本語)
+**English** | [日本語](#日本語) · User guide: [English](docs/usage.md) / [日本語](docs/usage.ja.md)
 
 See what git actually stores. Dot Git Explorer shows every file in your repository's `.git`
 directory in an Explorer-like tree, and opens each one decoded into human-readable form:
@@ -46,6 +46,9 @@ understanding what each command really does.
 3. Click a file to open its decoded view. Right-click → **Open Raw File** shows the stored bytes.
 
 Each view starts with one line saying what the file is for (`# What this file is for: ...`).
+
+**See the [user guide](docs/usage.md)** for a tour of the views, how to read them, and a hands-on
+walkthrough (`git init` → `add` → `commit` → `branch` → `merge` → `gc`) showing which `.git` files change at each step.
 
 ## Settings
 
@@ -181,6 +184,9 @@ git のコマンドは、結局のところ `.git` の中のファイルを読�
 1. git リポジトリ（またはそれを含むフォルダー）を開きます。
 2. エクスプローラーのサイドバーで **.git** ビューを開きます。
 3. ファイルをクリックするとデコード表示が開きます。右クリック →「生のファイルを開く」で保存されたバイト列を表示します。
+
+**詳しくは [使い方ガイド](docs/usage.ja.md)** を参照してください。ビューの見方に加えて、`git init` → `add` → `commit` → `branch` → `merge` → `gc` と
+実行しながら `.git` のどのファイルが変わるかを確かめるハンズオンがあります。
 
 ### 設定
 
