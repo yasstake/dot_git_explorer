@@ -1,20 +1,76 @@
 # Publishing to the VS Code Marketplace
 
-One-time setup (your own accounts):
+Neither way below needs an Azure subscription, an Azure DevOps organization or a Personal
+Access Token (PAT). Global PATs in Azure DevOps are being retired (on January 27, 2027,
+according to the
+[VS Code publishing guide](https://code.visualstudio.com/api/working-with-extensions/publishing-extension)),
+so the old `vsce login` + PAT flow is not used here.
 
-1. Sign in to https://marketplace.visualstudio.com/manage with a Microsoft account and create a
-   publisher. Its ID must match `publisher` in `package.json` (currently `yasstake`).
-2. In Azure DevOps (https://dev.azure.com), create a Personal Access Token with
-   Organization "All accessible organizations" and Scope "Marketplace → Manage".
+## 0. Create the publisher (once)
 
-Each release:
+1. Sign in to the [publisher management page](https://marketplace.visualstudio.com/manage)
+   with a Microsoft account.
+2. Create a publisher. Its ID must match `publisher` in `package.json` (currently `yasstake`).
+
+## A. Upload a .vsix by hand
 
 ```sh
 npm install
-npx @vscode/vsce login <publisher-id>   # paste the token (first time only)
-npx @vscode/vsce package                # builds dot-git-explorer-<version>.vsix to try locally
-npx @vscode/vsce publish                # or: publish patch / minor / major to bump the version
+npx @vscode/vsce package        # builds dot-git-explorer-<version>.vsix
 ```
 
-Try a `.vsix` locally with `code --install-extension dot-git-explorer-<version>.vsix`.
-Update `CHANGELOG.md` before each publish. The icon is drawn by `scripts/make-icon.py`.
+1. Optional: try it locally with `code --install-extension dot-git-explorer-<version>.vsix`.
+2. On the [publisher management page](https://marketplace.visualstudio.com/manage), open the
+   publisher, choose **New extension → Visual Studio Code**, and upload the `.vsix`.
+3. For an update, bump `version` in `package.json` (and `CHANGELOG.md`), package again, then
+   use **⋯ → Update** on the extension's row and upload the new `.vsix`.
+
+The Marketplace verifies the upload; it usually appears within a few minutes.
+
+## B. Publish from GitHub Actions with Trusted Publishing (OIDC)
+
+The workflow gets a short-lived credential from GitHub's OIDC token, so no secret is stored
+in the repository. Needs `@vscode/vsce` 4.0.0 or later (Node.js 22 or later).
+
+1. On the [publisher management page](https://marketplace.visualstudio.com/manage), open the
+   publisher, select **Trusted Publishing**, expand **Create**, and enter:
+   - Policy name: e.g. `Release workflow`
+   - Repository owner: `yasstake`
+   - Repository: `dot_git_explorer`
+   - Workflow: the file name under `.github/workflows`, e.g. `publish.yml`
+   - Environment: leave empty unless the workflow uses a GitHub environment
+2. Add the workflow, for example `.github/workflows/publish.yml`:
+
+   ```yaml
+   name: Publish
+   on:
+     workflow_dispatch:
+     release:
+       types: [published]
+   jobs:
+     publish:
+       runs-on: ubuntu-latest
+       permissions:
+         contents: read
+         id-token: write
+       steps:
+         - uses: actions/checkout@v4
+         - uses: actions/setup-node@v4
+           with:
+             node-version: 22
+         - run: npm ci
+         - run: npm test
+         - run: npx @vscode/vsce publish --oidc
+   ```
+
+3. Bump `version` in `package.json` and `CHANGELOG.md`, merge, then run the workflow
+   (Actions → Publish → Run workflow, or publish a GitHub release).
+
+Each OIDC token can be exchanged once and the Marketplace credential lasts 15 minutes. See
+[Visual Studio Marketplace Trusted Publishing](https://aka.ms/vsm/trustedpublishing) and
+[vscode-vsce: Trusted Publishing](https://github.com/microsoft/vscode-vsce#trusted-publishing).
+
+## Notes
+
+- Update `CHANGELOG.md` before each release; versions must be plain `major.minor.patch`.
+- The icon is drawn by `scripts/make-icon.py`.
