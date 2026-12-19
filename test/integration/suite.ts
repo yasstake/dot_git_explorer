@@ -116,6 +116,7 @@ export async function run(): Promise<void> {
   await vscode.commands.executeCommand(ci.command!.command, ...(ci.command!.arguments ?? []));
   const ct = vscode.window.activeTextEditor?.document.getText() ?? '';
   assert.match(ct, /core\.repositoryformatversion = 0/);
+  assert.match(ct, /^# What this file is for: Settings of this repository/);
   assert.match(ct, /PART 2  FILE LAYOUT/);
   const hooks = top.find((n) => n.relPath === 'hooks')!;
   const sample = (await provider.getChildren(hooks)).find((n) => n.relPath.endsWith('pre-commit.sample'))!;

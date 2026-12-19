@@ -72,6 +72,7 @@ A VS Code extension that shows the contents of your workspace's `.git` directory
 - `MERGE_HEAD`, `ORIG_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `REBASE_HEAD`, `AUTO_MERGE` open in
   the ref view; an octopus `MERGE_HEAD` lists one commit per merged branch.
 - Submodules: `modules/<name>` is shown as a git dir of its own, so every view works inside it.
+- Every view starts with one line saying what the file is for (`# What this file is for: ...`).
 - Every text-file view (config and the other small files, refs, reflogs) ends with PART 3 RAW
   TEXT: the file exactly as stored, without offsets or notes.
 - Short hints next to well-known entries (`refs/heads` → local branches, etc.).

@@ -6,6 +6,7 @@ import { REFLOG_SCHEME, ReflogViewProvider } from './reflogView';
 import { REF_SCHEME, RefViewProvider } from './refView';
 import { OBJECT_SCHEME, ObjectViewProvider } from './objectView';
 import { STATE_SCHEME, StateViewProvider } from './stateView';
+import { withPurpose } from './purposeWrap';
 import {
   BITMAP_SCHEME, ObjectLinkProvider, PACK_ENTRY_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PackViewProvider, REV_SCHEME,
 } from './packView';
@@ -54,23 +55,23 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
   context.subscriptions.push(
     provider,
     indexView,
-    vscode.workspace.registerTextDocumentContentProvider(INDEX_SCHEME, indexView),
+    vscode.workspace.registerTextDocumentContentProvider(INDEX_SCHEME, withPurpose(indexView)),
     objectView,
-    vscode.workspace.registerTextDocumentContentProvider(OBJECT_SCHEME, objectView),
+    vscode.workspace.registerTextDocumentContentProvider(OBJECT_SCHEME, withPurpose(objectView)),
     packView,
     reflogView,
     refView,
-    vscode.workspace.registerTextDocumentContentProvider(REF_SCHEME, refView),
+    vscode.workspace.registerTextDocumentContentProvider(REF_SCHEME, withPurpose(refView)),
     stateView,
-    vscode.workspace.registerTextDocumentContentProvider(STATE_SCHEME, stateView),
-    vscode.workspace.registerTextDocumentContentProvider(REFLOG_SCHEME, reflogView),
-    vscode.workspace.registerTextDocumentContentProvider(COMMIT_GRAPH_SCHEME, new GraphViewProvider()),
-    vscode.workspace.registerTextDocumentContentProvider(MIDX_SCHEME, new GraphViewProvider()),
-    vscode.workspace.registerTextDocumentContentProvider(PACK_INDEX_SCHEME, packView),
-    vscode.workspace.registerTextDocumentContentProvider(PACK_SCHEME, packView),
-    vscode.workspace.registerTextDocumentContentProvider(PACK_ENTRY_SCHEME, packView),
-    vscode.workspace.registerTextDocumentContentProvider(REV_SCHEME, packView),
-    vscode.workspace.registerTextDocumentContentProvider(BITMAP_SCHEME, packView),
+    vscode.workspace.registerTextDocumentContentProvider(STATE_SCHEME, withPurpose(stateView)),
+    vscode.workspace.registerTextDocumentContentProvider(REFLOG_SCHEME, withPurpose(reflogView)),
+    vscode.workspace.registerTextDocumentContentProvider(COMMIT_GRAPH_SCHEME, withPurpose(new GraphViewProvider())),
+    vscode.workspace.registerTextDocumentContentProvider(MIDX_SCHEME, withPurpose(new GraphViewProvider())),
+    vscode.workspace.registerTextDocumentContentProvider(PACK_INDEX_SCHEME, withPurpose(packView)),
+    vscode.workspace.registerTextDocumentContentProvider(PACK_SCHEME, withPurpose(packView)),
+    vscode.workspace.registerTextDocumentContentProvider(PACK_ENTRY_SCHEME, withPurpose(packView)),
+    vscode.workspace.registerTextDocumentContentProvider(REV_SCHEME, withPurpose(packView)),
+    vscode.workspace.registerTextDocumentContentProvider(BITMAP_SCHEME, withPurpose(packView)),
     vscode.languages.registerDocumentLinkProvider(
       ObjectLinkProvider.schemes.map((scheme) => ({ scheme })),
       new ObjectLinkProvider(),

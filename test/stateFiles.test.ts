@@ -420,3 +420,23 @@ test('text views end with the file as stored (PART 3 RAW TEXT)', async () => {
   assert.equal(raw(formatRefFile(parseRefFile(file('HEAD'), 'HEAD'))), asStored('HEAD'));
   assert.match(await renderStateFile(gitDir, path.join(gitDir, 'hooks', 'pre-commit.sample')), /#   PART 3  RAW TEXT/);
 });
+
+test('every kind of file gets a one-line purpose', async () => {
+  const { filePurpose } = await import('../src/git/purpose');
+  const paths = ['index', 'objects/ab/' + 'c'.repeat(38), 'objects/pack/pack-1.pack', 'objects/pack/pack-1.idx',
+    'objects/pack/pack-1.rev', 'objects/pack/pack-1.bitmap', 'objects/pack/pack-1.mtimes', 'objects/info/commit-graph',
+    'objects/pack/multi-pack-index', 'logs/HEAD', 'HEAD', 'ORIG_HEAD', 'MERGE_HEAD', 'FETCH_HEAD', 'packed-refs',
+    'refs/heads/main', 'refs/tags/v1', 'refs/remotes/origin/main', 'refs/stash', 'config', 'description', 'info/exclude',
+    'hooks/pre-commit.sample', 'COMMIT_EDITMSG', 'rebase-merge/git-rebase-todo', 'sequencer/todo', 'shallow',
+    'worktrees/w/gitdir', 'objects/info/alternates', 'objects/pack/pack-1.keep'];
+  const seen = new Set<string>();
+  for (const p of paths) {
+    const purpose = filePurpose(p);
+    assert.notEqual(purpose, 'A file of the git directory.', p);
+    assert.ok(!purpose.includes('\n'), `${p}: one line`);
+    seen.add(purpose);
+  }
+  assert.equal(seen.size, paths.length, 'each kind has its own explanation');
+  assert.match(filePurpose('logs/refs/heads/main'), /History of where refs\/heads\/main pointed.*main@\{n\}/);
+  assert.match(filePurpose('objects/pack/pack-1.pack', true), /^One object .* inside a packfile/);
+});
