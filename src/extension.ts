@@ -1,0 +1,56 @@
+import * as vscode from 'vscode';
+import { GitNode, GitTreeProvider } from './gitTreeProvider';
+
+export function activate(context: vscode.ExtensionContext): { provider: GitTreeProvider } {
+  const provider = new GitTreeProvider();
+  const view = vscode.window.createTreeView('dotGitExplorer', {
+    treeDataProvider: provider,
+    showCollapseAll: true,
+  });
+
+  // Refresh (debounced) when something under any shown .git directory changes.
+  let watchers: vscode.Disposable[] = [];
+  let timer: NodeJS.Timeout | undefined;
+  const scheduleRefresh = () => {
+    if (timer) {
+      clearTimeout(timer);
+    }
+    timer = setTimeout(() => provider.refresh(), 500);
+  };
+  const rebuildWatchers = async () => {
+    watchers.forEach((w) => w.dispose());
+    watchers = [];
+    for (const gitDir of await provider.getGitDirs()) {
+      const w = vscode.workspace.createFileSystemWatcher(
+        new vscode.RelativePattern(vscode.Uri.file(gitDir), '**'),
+      );
+      w.onDidCreate(scheduleRefresh);
+      w.onDidDelete(scheduleRefresh);
+      watchers.push(w);
+    }
+  };
+  void rebuildWatchers();
+
+  context.subscriptions.push(
+    provider,
+    view,
+    { dispose: () => watchers.forEach((w) => w.dispose()) },
+    { dispose: () => timer && clearTimeout(timer) },
+    vscode.commands.registerCommand('dotGitExplorer.refresh', () => provider.refresh()),
+    vscode.commands.registerCommand('dotGitExplorer.revealInOS', (node: GitNode) =>
+      vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(node.fullPath)),
+    ),
+    vscode.commands.registerCommand('dotGitExplorer.copyPath', (node: GitNode) =>
+      vscode.env.clipboard.writeText(node.fullPath),
+    ),
+    vscode.workspace.onDidChangeWorkspaceFolders(() => {
+      provider.refresh();
+      void rebuildWatchers();
+    }),
+  );
+
+  // Exposed for integration tests.
+  return { provider };
+}
+
+export function deactivate(): void {}
