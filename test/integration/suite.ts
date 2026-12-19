@@ -3,11 +3,13 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import type { GitTreeProvider } from '../../src/gitTreeProvider';
 import type { ObjectsTreeProvider } from '../../src/objectsTreeProvider';
+import type { SnapshotTracker } from '../../src/snapshotTracker';
+import * as fs from 'fs';
 
 export async function run(): Promise<void> {
   const ext = vscode.extensions.getExtension('yasstake.dot-git-explorer');
   assert.ok(ext, 'extension not found');
-  const api = (await ext.activate()) as { provider: GitTreeProvider; objectsProvider: ObjectsTreeProvider };
+  const api = (await ext.activate()) as { provider: GitTreeProvider; objectsProvider: ObjectsTreeProvider; tracker: SnapshotTracker };
   const provider = api.provider;
   const objectsProvider = api.objectsProvider;
 
@@ -130,5 +132,19 @@ export async function run(): Promise<void> {
   const hi = provider.getTreeItem(sample);
   await vscode.commands.executeCommand(hi.command!.command, ...(hi.command!.arguments ?? []));
   assert.match(vscode.window.activeTextEditor?.document.getText() ?? '', /Inactive: files ending in \.sample/);
+
+  // Snapshot button: a file added afterwards is marked 'A', its folders '•', until cleared.
+  const [gitDir] = await provider.getGitDirs();
+  await vscode.commands.executeCommand('dotGitExplorer.startSnapshot');
+  assert.ok(api.tracker.isTracking);
+  const added = path.join(gitDir, 'refs', 'heads', 'snapshot-test');
+  fs.copyFileSync(path.join(gitDir, 'refs', 'heads', 'main'), added);
+  await api.tracker.update();
+  assert.equal(api.tracker.provideFileDecoration(vscode.Uri.file(added))?.badge, 'A');
+  assert.equal(api.tracker.provideFileDecoration(vscode.Uri.file(path.join(gitDir, 'refs')))?.badge, '•');
+  assert.match(api.tracker.message() ?? '', /1 added/);
+  await vscode.commands.executeCommand('dotGitExplorer.clearSnapshot');
+  assert.equal(api.tracker.provideFileDecoration(vscode.Uri.file(added)), undefined);
+  fs.unlinkSync(added);
   console.log('integration test passed');
 }

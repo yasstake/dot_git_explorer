@@ -1191,4 +1191,15 @@ export const JA: Record<string, string> = {
   "# What this file is for: {0}": "# このファイルの用途: {0}",
   // src/stateRender.ts
   "{0}: no decoded view for this file.": "{0}: このファイルの解析ビューはありません。",
+  // src/snapshotTracker.ts
+  "Added after the snapshot": "スナップショットの後に追加",
+  "Changed after the snapshot": "スナップショットの後に変更",
+  "{0} change(s) below after the snapshot": "スナップショットの後、この下で {0} 件変化",
+  " (removed: {0})": "（削除: {0}）",
+  "Tracking changes since the snapshot at {0}: {1} added, {2} changed, {3} removed": "{0} のスナップショットからの変化を追跡中: 追加 {1}・変更 {2}・削除 {3}",
+  "No snapshot. Press the snapshot button, run a git command, and the files it touches are coloured.": "スナップショットはありません。スナップショットボタンを押してから git コマンドを実行すると、変化したファイルに色が付きます。",
+  "Changes in .git since the snapshot at {0}": "{0} のスナップショットからの .git の変化",
+  "Added": "追加",
+  "Changed": "変更",
+  "Removed": "削除",
 };

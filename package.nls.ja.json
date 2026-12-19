@@ -12,5 +12,8 @@
   "config.language.auto": "VS Code の表示言語に合わせる",
   "config.language.en": "英語",
   "config.language.ja": "日本語",
-  "config.language": "解析ビューとツリーの説明に使う言語。ファイルに格納された内容は翻訳しません。"
+  "config.language": "解析ビューとツリーの説明に使う言語。ファイルに格納された内容は翻訳しません。",
+  "command.startSnapshot": "スナップショットを取る（この後に変化したファイルを色付け）",
+  "command.clearSnapshot": "スナップショットをクリア（変化の追跡をやめる）",
+  "command.showSnapshotChanges": "スナップショットからの変化を一覧表示"
 }

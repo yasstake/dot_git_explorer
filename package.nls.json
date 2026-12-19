@@ -12,5 +12,8 @@
   "config.language.auto": "Follow the VS Code display language",
   "config.language.en": "English",
   "config.language.ja": "Japanese",
-  "config.language": "Language of the decoded views and the tree descriptions. Stored file contents are never translated."
+  "config.language": "Language of the decoded views and the tree descriptions. Stored file contents are never translated.",
+  "command.startSnapshot": "Take Snapshot (color files changed after this)",
+  "command.clearSnapshot": "Clear Snapshot (stop tracking changes)",
+  "command.showSnapshotChanges": "List Changes Since Snapshot"
 }

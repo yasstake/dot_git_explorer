@@ -136,6 +136,12 @@ Each view starts with one line saying what the file is for (`# What this file is
 - Multi-root workspaces: one root node per repository.
 - Auto refresh when files are created/deleted under `.git`; manual Refresh button.
 - Context menu: Reveal in File Explorer, Copy Path.
+- Snapshot button (record icon on the **.git** view title) to see what a git command touches. Press it,
+  run a command, and files added after the snapshot turn green (`A`), changed files turn yellow
+  (`M`), and folders holding changes are marked (`•`, or `D` when files were removed from them). The
+  line at the top of the view counts added / changed / removed files, and the list button shows
+  every change, removed files included. Press the stop button to clear the snapshot. A file counts as
+  changed when its size, modification time or inode differs (git rewrites files via a `.lock` file).
 - Display language: English or Japanese (日本語). Use the globe button on the view title
   (Select Display Language) or the setting `dotGitExplorer.language` (`auto` follows VS Code's
   display language). Only the viewer's own words change; stored file contents are never translated.
