@@ -5,3 +5,9 @@ out/test/**
 **/*.map
 **/tsconfig.json
 .gitignore
+docs/**
+scripts/**
+.vscode-test/**
+.github/**
+*.vsix
+CLAUDE.md

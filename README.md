@@ -1,9 +1,47 @@
 # Dot Git Explorer
 
-A VS Code extension that shows the contents of your workspace's `.git` directory
-(HEAD, refs, objects, config, hooks, logs, ...) as a tree in the Explorer sidebar.
+**English** | [日本語](#日本語)
 
-## Features
+See what git actually stores. Dot Git Explorer shows every file in your repository's `.git`
+directory in an Explorer-like tree, and opens each one decoded into human-readable form:
+objects, packfiles, the index, refs, reflogs, config, hooks and the rest, field by field with
+byte offsets. It is made for learning how git works inside.
+
+Everything is **read-only**. The extension never writes to `.git`; the decoded views are
+virtual documents, and stored contents are shown exactly as they are (the raw bytes or text
+are always one click away).
+
+## Highlights
+
+- **Two views in the Explorer sidebar**: `.git` (the real files and folders) and
+  **Git objects (inside files)** (refs → commits → trees → blobs, and the objects stored in
+  each packfile).
+- **Decoded views for almost every file git writes**: loose objects (zlib, header, body),
+  `.pack` / `.idx` / `.rev` / `.bitmap` / `.mtimes`, `multi-pack-index`, `commit-graph`,
+  `index` (v2–v4 with extensions), `HEAD` and refs, `packed-refs`, reflogs, `config`, hooks,
+  commit messages, rebase / cherry-pick / bisect state, worktrees, submodules and more.
+- **Byte-order layout**: each view first gives a short summary made by the viewer, then every
+  stored field in file order with its offset. Anything computed (resolved deltas, bitmap
+  contents) is clearly marked as not stored in the file.
+- **Clickable object ids and ref names** to walk from a ref to a commit, its tree and blobs,
+  whether the objects are loose or packed.
+- **English / 日本語** display, switchable from the globe button on the view title.
+
+## Usage
+
+1. Open a folder that is a git repository (or contains one).
+2. In the Explorer sidebar, open the **.git** view.
+3. Click a file to open its decoded view. Right-click → **Open Raw File** shows the stored bytes.
+
+Each view starts with one line saying what the file is for (`# What this file is for: ...`).
+
+## Settings
+
+| Setting | Values | Description |
+| --- | --- | --- |
+| `dotGitExplorer.language` | `auto` (default), `en`, `ja` | Language of the decoded views and tree descriptions. `auto` follows VS Code's display language. Stored file contents are never translated. |
+
+## All features
 
 - A **.git** view in the Explorer sidebar.
 - Folder/file tree of the git directory, folders first.
@@ -90,6 +128,40 @@ A VS Code extension that shows the contents of your workspace's `.git` directory
   (Select Display Language) or the setting `dotGitExplorer.language` (`auto` follows VS Code's
   display language). Only the viewer's own words change; stored file contents are never translated.
   Command and view names follow VS Code's display language.
+
+## 日本語
+
+`.git` ディレクトリの中身を、エクスプローラーのようなツリーで眺め、各ファイルを人が読める形に
+デコードして表示する VS Code 拡張です。git の内部構造を学ぶためのツールです。
+
+すべて**読み取り専用**です。`.git` には一切書き込みません。デコード表示は仮想ドキュメントで、
+保存されている内容はそのまま表示します（右クリック →「生のファイルを開く」でいつでも元のバイト列を確認できます）。
+
+### 主な機能
+
+- **エクスプローラーに 2 つのビュー**：`.git`（実在するファイルとフォルダー）と、
+  **Git objects（ファイルの中身）**（ref → コミット → ツリー → blob、各パックファイルに格納されたオブジェクト）。
+- **git が書き込むほぼすべてのファイルをデコード**：ルーズオブジェクト（zlib・ヘッダー・本体）、
+  `.pack` / `.idx` / `.rev` / `.bitmap` / `.mtimes`、`multi-pack-index`、`commit-graph`、
+  `index`（v2〜v4 と拡張）、`HEAD` と ref、`packed-refs`、reflog、`config`、フック、
+  コミットメッセージ、rebase / cherry-pick / bisect の状態、ワークツリー、サブモジュールなど。
+- **バイト順のレイアウト**：最初にビューアーが作った要約、続いて保存されている全フィールドを
+  ファイル内の順にオフセット付きで表示します。ビューアーが計算したもの（デルタの復元結果、
+  ビットマップの中身など）は「ファイルには保存されていない」と明記します。
+- **オブジェクト ID と ref 名はクリックできるリンク**：ルーズでもパック済みでも、ref から
+  コミット、ツリー、blob へとたどれます。
+- **日本語 / English** 表示。ビュータイトルの地球儀ボタンで切り替えられます。
+
+### 使い方
+
+1. git リポジトリ（またはそれを含むフォルダー）を開きます。
+2. エクスプローラーのサイドバーで **.git** ビューを開きます。
+3. ファイルをクリックするとデコード表示が開きます。右クリック →「生のファイルを開く」で保存されたバイト列を表示します。
+
+### 設定
+
+- `dotGitExplorer.language`：`auto`（既定、VS Code の表示言語に従う）/ `en` / `ja`。
+  保存されているファイルの内容は翻訳しません。
 
 ## Development
 
