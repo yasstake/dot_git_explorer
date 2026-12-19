@@ -1,0 +1,171 @@
+// Reading HEAD, loose refs and packed-refs, and building "which refs point here" labels.
+// No VS Code dependency.
+
+import * as fs from 'fs';
+import * as path from 'path';
+import { isOid } from './objects';
+
+export interface Ref {
+  /** Full name, e.g. "refs/heads/main" or "HEAD". */
+  name: string;
+  /** Object id the ref resolves to (after following symbolic refs). Undefined if dangling. */
+  oid?: string;
+  /** For symbolic refs (HEAD -> refs/heads/main), the target ref name. */
+  symbolicTarget?: string;
+  /** For annotated tags in packed-refs: the commit the tag object points to ("^" line). */
+  peeled?: string;
+  source: 'loose' | 'packed';
+}
+
+async function readText(file: string): Promise<string | undefined> {
+  try {
+    return await fs.promises.readFile(file, 'utf8');
+  } catch {
+    return undefined;
+  }
+}
+
+/** Parse .git/packed-refs. Lines: "<oid> <refname>", optional "^<peeled oid>" after a tag. */
+export function parsePackedRefs(text: string): Ref[] {
+  const refs: Ref[] = [];
+  for (const line of text.split('\n')) {
+    if (!line || line.startsWith('#')) {
+      continue;
+    }
+    if (line.startsWith('^')) {
+      if (refs.length > 0) {
+        refs[refs.length - 1].peeled = line.slice(1).trim();
+      }
+      continue;
+    }
+    const sp = line.indexOf(' ');
+    if (sp < 0) {
+      continue;
+    }
+    refs.push({ name: line.slice(sp + 1).trim(), oid: line.slice(0, sp), source: 'packed' });
+  }
+  return refs;
+}
+
+async function walkLooseRefs(gitDir: string, dir: string, out: string[]): Promise<void> {
+  let entries: fs.Dirent[];
+  try {
+    entries = await fs.promises.readdir(path.join(gitDir, dir), { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const e of entries) {
+    const rel = dir + '/' + e.name;
+    if (e.isDirectory()) {
+      await walkLooseRefs(gitDir, rel, out);
+    } else if (e.isFile()) {
+      out.push(rel);
+    }
+  }
+}
+
+/** Raw content of a ref: either an oid or "ref: <target>". */
+async function readRefValue(gitDir: string, name: string, packed: Map<string, Ref>):
+  Promise<{ oid?: string; symbolicTarget?: string; source: 'loose' | 'packed' } | undefined> {
+  const text = await readText(path.join(gitDir, name));
+  if (text !== undefined) {
+    const v = text.trim();
+    if (v.startsWith('ref:')) {
+      return { symbolicTarget: v.slice(4).trim(), source: 'loose' };
+    }
+    return { oid: isOid(v) ? v : undefined, source: 'loose' };
+  }
+  const p = packed.get(name);
+  return p ? { oid: p.oid, source: 'packed' } : undefined;
+}
+
+/** Follow symbolic refs (bounded, to avoid loops). */
+async function resolve(gitDir: string, name: string, packed: Map<string, Ref>): Promise<Ref | undefined> {
+  const first = await readRefValue(gitDir, name, packed);
+  if (!first) {
+    return undefined;
+  }
+  const ref: Ref = { name, source: first.source, symbolicTarget: first.symbolicTarget, oid: first.oid };
+  let target = first.symbolicTarget;
+  for (let depth = 0; target && depth < 5; depth++) {
+    const next = await readRefValue(gitDir, target, packed);
+    if (!next) {
+      break; // e.g. HEAD -> refs/heads/main on a fresh repo with no commits
+    }
+    ref.oid = next.oid;
+    target = next.symbolicTarget;
+  }
+  return ref;
+}
+
+/**
+ * List HEAD and all refs (loose refs override packed ones with the same name).
+ * Guess: we also include other top-level pseudo refs that commonly exist
+ * (ORIG_HEAD, FETCH_HEAD's first line is not handled, MERGE_HEAD, CHERRY_PICK_HEAD).
+ */
+export async function listRefs(gitDir: string): Promise<Ref[]> {
+  const packedList = parsePackedRefs((await readText(path.join(gitDir, 'packed-refs'))) ?? '');
+  const packed = new Map(packedList.map(r => [r.name, r]));
+
+  const looseNames: string[] = [];
+  await walkLooseRefs(gitDir, 'refs', looseNames);
+  const names = new Set<string>([...packed.keys(), ...looseNames]);
+
+  const result: Ref[] = [];
+  for (const pseudo of ['HEAD', 'ORIG_HEAD', 'MERGE_HEAD', 'CHERRY_PICK_HEAD']) {
+    const r = await resolve(gitDir, pseudo, packed);
+    if (r) {
+      result.push(r);
+    }
+  }
+  for (const name of [...names].sort()) {
+    const r = await resolve(gitDir, name, packed);
+    if (r) {
+      const p = packed.get(name);
+      if (p?.peeled && r.source === 'packed') {
+        r.peeled = p.peeled;
+      }
+      result.push(r);
+    }
+  }
+  return result;
+}
+
+/** Short display name: refs/heads/main -> main, refs/remotes/origin/x -> origin/x, refs/tags/v1 -> tag: v1. */
+export function shortRefName(name: string): string {
+  if (name.startsWith('refs/heads/')) { return name.slice('refs/heads/'.length); }
+  if (name.startsWith('refs/remotes/')) { return name.slice('refs/remotes/'.length); }
+  if (name.startsWith('refs/tags/')) { return 'tag: ' + name.slice('refs/tags/'.length); }
+  return name;
+}
+
+/**
+ * Map object id -> labels of refs pointing at it, like `git log --decorate`
+ * ("HEAD -> main", "origin/main", "tag: v1.0").
+ * Peeled targets of annotated tags are labelled too (with a "^{}" suffix).
+ */
+export function buildRefLabels(refs: Ref[]): Map<string, string[]> {
+  const labels = new Map<string, string[]>();
+  const add = (oid: string | undefined, label: string) => {
+    if (!oid) { return; }
+    const list = labels.get(oid) ?? [];
+    list.push(label);
+    labels.set(oid, list);
+  };
+  const head = refs.find(r => r.name === 'HEAD');
+  for (const r of refs) {
+    if (r.name === 'HEAD') {
+      if (!r.symbolicTarget) {
+        add(r.oid, 'HEAD (detached)');
+      }
+      continue;
+    }
+    const short = shortRefName(r.name);
+    const label = head?.symbolicTarget === r.name ? `HEAD -> ${short}` : short;
+    add(r.oid, label);
+    if (r.peeled) {
+      add(r.peeled, `${short}^{}`);
+    }
+  }
+  return labels;
+}
