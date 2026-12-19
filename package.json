@@ -1,19 +1,45 @@
 {
   "name": "dot-git-explorer",
   "displayName": "Dot Git Explorer",
-  "description": "Browse the contents of the .git directory in an Explorer-like tree view.",
+  "description": "See every file in .git in human-readable form: objects, packfiles, index, refs, reflogs, config and more, decoded byte by byte and read-only. For learning git internals. English / 日本語.",
+  "icon": "images/icon.png",
+  "galleryBanner": {
+    "color": "#242933",
+    "theme": "dark"
+  },
   "version": "0.0.1",
   "publisher": "yasstake",
   "license": "MIT",
+  "pricing": "Free",
   "repository": {
     "type": "git",
     "url": "https://github.com/yasstake/dot_git_explorer"
   },
+  "bugs": {
+    "url": "https://github.com/yasstake/dot_git_explorer/issues"
+  },
+  "homepage": "https://github.com/yasstake/dot_git_explorer#readme",
   "engines": {
     "vscode": "^1.85.0"
   },
   "categories": [
+    "Visualization",
+    "Education",
     "Other"
+  ],
+  "keywords": [
+    "git",
+    "dot git",
+    ".git",
+    "git internals",
+    "git objects",
+    "packfile",
+    "index",
+    "refs",
+    "reflog",
+    "commit-graph",
+    "explorer",
+    "viewer"
   ],
   "main": "./out/src/extension.js",
   "activationEvents": [],
