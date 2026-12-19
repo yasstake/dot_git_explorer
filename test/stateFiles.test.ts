@@ -397,3 +397,26 @@ test('submodule: modules/<name> is a git dir of its own', async () => {
   const text = await renderStateFile(modDir, path.join(modDir, 'config'));
   assert.match(text, /core\.worktree = /);
 });
+
+test('text views end with the file as stored (PART 3 RAW TEXT)', async () => {
+  const { formatReflog, parseReflog } = await import('../src/git/reflog');
+  const { formatRefFile, parseRefFile } = await import('../src/git/refFile');
+  const { formatConfig } = await import('../src/git/configFile');
+  const dir = newRepo('rawtext');
+  const gitDir = path.join(dir, '.git');
+  const raw = (text: string) => {
+    const i = text.indexOf('PART 3  RAW TEXT  (');
+    assert.ok(i > 0, 'has PART 3');
+    assert.ok(text.indexOf('PART 2  FILE LAYOUT  (') < i, 'PART 3 comes last');
+    const body = text.slice(text.indexOf('\n', text.indexOf('\n', i) + 1) + 1);
+    return body.slice(0, body.lastIndexOf('\n' + '='.repeat(78)));
+  };
+  const file = (rel: string) => fs.readFileSync(path.join(gitDir, rel));
+  const asStored = (rel: string) => file(rel).toString('utf8').replace(/\n$/, '');
+  assert.equal(raw(await renderStateFile(gitDir, path.join(gitDir, 'COMMIT_EDITMSG'))), asStored('COMMIT_EDITMSG'));
+  assert.equal(raw(await renderStateFile(gitDir, path.join(gitDir, 'config'))), asStored('config'));
+  assert.equal(raw(formatConfig(parseConfig(file('config')))), asStored('config'));
+  assert.equal(raw(formatReflog(parseReflog(file('logs/HEAD'), 'HEAD'))), asStored('logs/HEAD'));
+  assert.equal(raw(formatRefFile(parseRefFile(file('HEAD'), 'HEAD'))), asStored('HEAD'));
+  assert.match(await renderStateFile(gitDir, path.join(gitDir, 'hooks', 'pre-commit.sample')), /#   PART 3  RAW TEXT/);
+});

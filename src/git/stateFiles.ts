@@ -7,6 +7,7 @@
 // References: https://git-scm.com/docs/gitrepository-layout, githooks(5), gitignore(5),
 // gitattributes(5), git-rebase(1), git-bisect(1), git-sparse-checkout(1), sequencer.c, builtin/am.c
 
+import { RAW_TEXT_INTRO, rawTextSection } from './rawText';
 import * as path from 'path';
 import { formatConfig, parseConfig } from './configFile';
 
@@ -250,6 +251,8 @@ export interface StateContext {
 export interface StateDoc {
   spec: StateFileSpec;
   fileSize: number;
+  /** The stored bytes, for the raw text section. */
+  source?: Buffer;
   summary: string[];
   rows: StateRow[];
   /** Config files have their own renderer. */
@@ -594,7 +597,7 @@ export function decodeStateFile(relPath: string, buf: Buffer, ctx: StateContext 
 }
 
 export function decodeAs(spec: StateFileSpec, buf: Buffer, ctx: StateContext = {}): StateDoc {
-  const doc: StateDoc = { spec, fileSize: buf.length, summary: [], rows: [] };
+  const doc: StateDoc = { spec, fileSize: buf.length, summary: [], rows: [], source: buf };
   if (spec.kind === 'config') {
     doc.rendered = formatConfig(parseConfig(buf), { name: spec.title });
     return doc;
@@ -895,9 +898,10 @@ export function formatStateDoc(doc: StateDoc, opts: { name?: string; maxRows?: n
   const max = opts.maxRows ?? 20000;
   const at = (n: number) => `@0x${n.toString(16).padStart(8, '0')}`;
   L.push(`# ${doc.spec.title}${opts.name ? ` (${opts.name})` : ''} — decoded view`);
-  L.push('# This view has two parts:');
+  L.push('# This view has three parts:');
   L.push('#   PART 1  SUMMARY      what the file means (made by this viewer, not stored in the file)');
   L.push('#   PART 2  FILE LAYOUT  every line of the file, in file order, with its byte offset');
+  L.push(RAW_TEXT_INTRO);
   L.push('');
   L.push(rule);
   L.push('PART 1  SUMMARY  (made by this viewer)');
@@ -932,6 +936,7 @@ export function formatStateDoc(doc: StateDoc, opts: { name?: string; maxRows?: n
     L.push(`... (${doc.rows.length - max} more lines not shown)`);
   }
   L.push(`(end of file at ${at(doc.fileSize)})`);
+  L.push(...rawTextSection(doc.source));
   L.push('');
   return L.join('\n');
 }

@@ -4,6 +4,7 @@
 // No VS Code dependency.
 //
 // Format reference: https://git-scm.com/docs/git-config#_configuration_file
+import { RAW_TEXT_INTRO, rawTextSection } from './rawText';
 
 export type ConfigEntryKind = 'section' | 'variable' | 'comment' | 'blank' | 'invalid';
 
@@ -30,6 +31,8 @@ export interface ConfigEntry {
 
 export interface ConfigFile {
   fileSize: number;
+  /** The stored bytes, for the raw text section. */
+  source?: Buffer;
   entries: ConfigEntry[];
 }
 
@@ -253,7 +256,7 @@ export function parseConfig(buf: Buffer): ConfigFile {
     push({ kind: 'invalid', offset: start, line: ln, end: pos, notes: ['not a section, variable or comment (git refuses this file)'] });
     eatNewline();
   }
-  return { fileSize: buf.length, entries };
+  return { fileSize: buf.length, entries, source: buf };
 }
 
 /** The effective list, like `git config --file <f> --list` (value-less keys print without "="). */
@@ -327,10 +330,11 @@ export function formatConfig(c: ConfigFile, opts: { name?: string; maxRows?: num
   const problems = c.entries.filter((e) => e.kind === 'invalid' || e.notes?.length);
 
   L.push(`# Git config file${opts.name ? ` (${opts.name})` : ''} — decoded view`);
-  L.push('# This view has two parts:');
+  L.push('# This view has three parts:');
   L.push('#   PART 1  SUMMARY      the settings as `git config --list` shows them, with a short note on');
   L.push('#                        well-known keys (made by this viewer; the notes are not in the file)');
   L.push('#   PART 2  FILE LAYOUT  every entry of the file, in file order, split into its fields');
+  L.push(RAW_TEXT_INTRO);
   L.push('');
 
   L.push(rule);
@@ -392,6 +396,7 @@ export function formatConfig(c: ConfigFile, opts: { name?: string; maxRows?: num
     L.push(`... (${c.entries.length - max} more entries not shown)`);
   }
   L.push(`(end of file at ${at(c.fileSize)})`);
+  L.push(...rawTextSection(c.source));
   L.push('');
   return L.join('\n');
 }

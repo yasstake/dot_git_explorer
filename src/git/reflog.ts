@@ -4,6 +4,7 @@
 // Each line is: <old oid> SP <new oid> SP <name> SP <<email>> SP <timestamp> SP <tz> TAB <message> LF
 // Format reference: https://git-scm.com/docs/git-update-ref#_logging_updates
 
+import { RAW_TEXT_INTRO, rawTextSection } from './rawText';
 import { hex } from './looseObjectFile';
 
 export interface ReflogEntry {
@@ -29,6 +30,8 @@ export interface ReflogEntry {
 
 export interface Reflog {
   fileSize: number;
+  /** The stored bytes, for the raw text section. */
+  source?: Buffer;
   /** Ref the log belongs to, e.g. "HEAD" or "refs/heads/main" (from the file path). */
   refName: string;
   entries: ReflogEntry[];
@@ -66,7 +69,7 @@ export function parseReflog(buf: Buffer, refName: string): Reflog {
     entries.push(e);
     pos = nl < 0 ? buf.length : nl + 1;
   }
-  return { fileSize: buf.length, refName, entries };
+  return { fileSize: buf.length, refName, entries, source: buf };
 }
 
 /** "logs/refs/heads/main" -> "refs/heads/main", "logs/HEAD" -> "HEAD". */
@@ -110,9 +113,10 @@ export function formatReflog(r: Reflog, opts: { maxRows?: number } = {}): string
   const short = shortName(r.refName);
 
   L.push(`# Git reflog of ${r.refName} — decoded view`);
-  L.push('# This view has two parts:');
+  L.push('# This view has three parts:');
   L.push('#   PART 1  SUMMARY      newest first, like `git reflog` (made by this viewer; the file is oldest first)');
   L.push('#   PART 2  FILE LAYOUT  every line of the file, in file order, split into its fields');
+  L.push(RAW_TEXT_INTRO);
   L.push('# PART 1 repeats a few fields of PART 2 for a quick look; it adds nothing to the file.');
   L.push('');
 
@@ -172,6 +176,7 @@ export function formatReflog(r: Reflog, opts: { maxRows?: number } = {}): string
     L.push(`... (${r.entries.length - max} more lines not shown)`);
   }
   L.push(`(end of file at ${at(r.fileSize)})`);
+  L.push(...rawTextSection(r.source));
   L.push('');
   return L.join('\n');
 }
