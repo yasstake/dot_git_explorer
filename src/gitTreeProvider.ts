@@ -1,7 +1,8 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { describeEntry, isIndexFile, isKnownBinary, listDir, resolveGitDir } from './gitDir';
+import { describeEntry, isIndexFile, isKnownBinary, isLooseObject, listDir, resolveGitDir } from './gitDir';
 import { IndexViewProvider } from './indexView';
+import { ObjectViewProvider } from './objectView';
 
 /** A node in the tree: either a repository root (one per workspace folder) or a path under it. */
 export class GitNode {
@@ -72,6 +73,15 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
         };
         item.iconPath = new vscode.ThemeIcon('list-flat');
         item.contextValue = 'gitEntry.file.index';
+      } else if (isLooseObject(node.relPath)) {
+        // Show the zlib-compressed object decoded; the raw file is still available from the context menu.
+        item.command = {
+          command: 'vscode.open',
+          title: 'Open Decoded Object',
+          arguments: [ObjectViewProvider.uriFor(node.fullPath, node.gitDir), { preview: true }],
+        };
+        item.iconPath = new vscode.ThemeIcon('symbol-object');
+        item.contextValue = 'gitEntry.file.object';
       } else if (isKnownBinary(node.relPath)) {
         // Let VS Code pick a suitable editor (it offers "open anyway" / hex editor for binaries).
         item.command = { command: 'vscode.open', title: 'Open', arguments: [uri] };

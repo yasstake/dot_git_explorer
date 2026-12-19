@@ -1,9 +1,11 @@
 import * as vscode from 'vscode';
 import { GitNode, GitTreeProvider } from './gitTreeProvider';
 import { INDEX_SCHEME, IndexViewProvider } from './indexView';
+import { OBJECT_SCHEME, ObjectViewProvider } from './objectView';
 
 export function activate(context: vscode.ExtensionContext): { provider: GitTreeProvider } {
   const provider = new GitTreeProvider();
+  const objectView = new ObjectViewProvider();
   const view = vscode.window.createTreeView('dotGitExplorer', {
     treeDataProvider: provider,
     showCollapseAll: true,
@@ -16,7 +18,10 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     if (timer) {
       clearTimeout(timer);
     }
-    timer = setTimeout(() => provider.refresh(), 500);
+    timer = setTimeout(() => {
+      provider.refresh();
+      objectView.refreshAll(); // ref labels in open object views may have changed
+    }, 500);
   };
   const rebuildWatchers = async () => {
     watchers.forEach((w) => w.dispose());
@@ -38,6 +43,9 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     provider,
     indexView,
     vscode.workspace.registerTextDocumentContentProvider(INDEX_SCHEME, indexView),
+    objectView,
+    vscode.workspace.registerTextDocumentContentProvider(OBJECT_SCHEME, objectView),
+    vscode.languages.registerDocumentLinkProvider({ scheme: OBJECT_SCHEME }, objectView),
     vscode.commands.registerCommand('dotGitExplorer.openRaw', (node: GitNode) =>
       vscode.commands.executeCommand('vscode.open', vscode.Uri.file(node.fullPath)),
     ),
