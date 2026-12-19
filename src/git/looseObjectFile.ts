@@ -13,6 +13,10 @@ import { parseSignature } from './objects';
 export interface ZlibLayout {
   /** Total size of the file on disk. */
   fileSize: number;
+  /** Offset of the zlib stream in the file (0 for loose objects). */
+  offset: number;
+  /** Length of the zlib stream (header + deflate data + adler-32). */
+  length: number;
   cmf: number;
   flg: number;
   /** 8 = deflate. */
@@ -55,7 +59,21 @@ export interface TreeEntryLayout {
   oid: string;
 }
 
-export interface LooseObjectLayout {
+/** Field layout of a commit/tag/tree body. Offsets are in the decompressed content. */
+export interface ObjectBodyLayout {
+  /** commit / tag */
+  headerLines?: HeaderLine[];
+  /** Offset of the blank line separating headers from the message (-1 if absent). */
+  blankLineOffset?: number;
+  messageOffset?: number;
+  message?: Buffer;
+  /** tree */
+  treeEntries?: TreeEntryLayout[];
+  /** Body bytes after the last complete tree entry, if the tree is truncated. */
+  treeTrailing?: Buffer;
+}
+
+export interface LooseObjectLayout extends ObjectBodyLayout {
   zlib: ZlibLayout;
   /** Decompressed content (header + body). */
   content: Buffer;
@@ -67,16 +85,6 @@ export interface LooseObjectLayout {
   /** Length of "<type> <size>\0". */
   headerLength: number;
   body: Buffer;
-  /** commit / tag */
-  headerLines?: HeaderLine[];
-  /** Offset of the blank line separating headers from the message (-1 if absent). */
-  blankLineOffset?: number;
-  messageOffset?: number;
-  message?: Buffer;
-  /** tree */
-  treeEntries?: TreeEntryLayout[];
-  /** Body bytes after the last complete tree entry, if the tree is truncated. */
-  treeTrailing?: Buffer;
 }
 
 export class LooseObjectParseError extends Error {}
@@ -101,30 +109,34 @@ function inflateWithLength(buf: Buffer): { output: Buffer; consumed: number } {
   return { output: r.buffer, consumed: r.engine.bytesWritten };
 }
 
-export function parseLooseObjectFile(file: Buffer, hashLength = 20): LooseObjectLayout {
-  if (file.length < 6) {
-    throw new LooseObjectParseError(`file is too short for a zlib stream (${file.length} bytes)`);
+/** Decode the zlib stream that starts at `start` in `file` and describe its fields. */
+export function parseZlibStream(file: Buffer, start = 0): { zlib: ZlibLayout; output: Buffer } {
+  if (file.length - start < 6) {
+    throw new LooseObjectParseError(`too short for a zlib stream (${file.length - start} bytes)`);
   }
   let inflated: { output: Buffer; consumed: number };
   try {
-    inflated = inflateWithLength(file);
+    inflated = inflateWithLength(start === 0 ? file : file.subarray(start));
   } catch (err) {
     throw new LooseObjectParseError(`zlib inflate failed: ${err instanceof Error ? err.message : String(err)}`);
   }
   const content = inflated.output;
-  const cmf = file[0];
-  const flg = file[1];
+  const cmf = file[start];
+  const flg = file[start + 1];
   const hasDictionary = (flg & 0x20) !== 0;
-  const deflateOffset = hasDictionary ? 6 : 2;
-  const adlerOffset = inflated.consumed - 4;
+  const deflateOffset = start + (hasDictionary ? 6 : 2);
+  const end = start + inflated.consumed;
+  const adlerOffset = end - 4;
   const z: ZlibLayout = {
     fileSize: file.length,
+    offset: start,
+    length: inflated.consumed,
     cmf,
     flg,
     method: cmf & 0x0f,
     windowSize: 1 << ((cmf >> 4) + 8),
     hasDictionary,
-    dictId: hasDictionary ? file.readUInt32BE(2) : undefined,
+    dictId: hasDictionary ? file.readUInt32BE(start + 2) : undefined,
     level: flg >> 6,
     headerCheckOk: ((cmf << 8) | flg) % 31 === 0,
     deflateOffset,
@@ -132,8 +144,13 @@ export function parseLooseObjectFile(file: Buffer, hashLength = 20): LooseObject
     adlerOffset,
     adlerStored: file.readUInt32BE(adlerOffset),
     adlerComputed: adler32(content),
-    trailing: file.subarray(inflated.consumed),
+    trailing: file.subarray(end),
   };
+  return { zlib: z, output: content };
+}
+
+export function parseLooseObjectFile(file: Buffer, hashLength = 20): LooseObjectLayout {
+  const { zlib: z, output: content } = parseZlibStream(file, 0);
 
   const nul = content.indexOf(0);
   if (nul < 0) {
@@ -155,18 +172,25 @@ export function parseLooseObjectFile(file: Buffer, hashLength = 20): LooseObject
     body,
   };
 
-  if (layout.type === 'commit' || layout.type === 'tag') {
-    parseHeaderBody(layout);
-  } else if (layout.type === 'tree') {
-    parseTreeBody(layout, hashLength);
-  }
+  Object.assign(layout, parseObjectBody(layout.type, content, layout.headerLength, hashLength));
   return layout;
 }
 
-function parseHeaderBody(layout: LooseObjectLayout): void {
-  const { content, headerLength } = layout;
+/** Find the fields of a commit/tag/tree body that starts at `start` in `content`. */
+export function parseObjectBody(type: string, content: Buffer, start: number, hashLength = 20): ObjectBodyLayout {
+  if (type === 'commit' || type === 'tag') {
+    return parseHeaderBody(content, start);
+  }
+  if (type === 'tree') {
+    return parseTreeBody(content, start, hashLength);
+  }
+  return {};
+}
+
+function parseHeaderBody(content: Buffer, start: number): ObjectBodyLayout {
+  const layout: ObjectBodyLayout = {};
   const lines: HeaderLine[] = [];
-  let pos = headerLength;
+  let pos = start;
   layout.blankLineOffset = -1;
   while (pos < content.length) {
     const nl = content.indexOf(0x0a, pos);
@@ -191,12 +215,13 @@ function parseHeaderBody(layout: LooseObjectLayout): void {
   layout.headerLines = lines;
   layout.messageOffset = Math.min(pos, content.length);
   layout.message = content.subarray(layout.messageOffset);
+  return layout;
 }
 
-function parseTreeBody(layout: LooseObjectLayout, hashLength: number): void {
-  const { content, headerLength } = layout;
+function parseTreeBody(content: Buffer, start: number, hashLength: number): ObjectBodyLayout {
+  const layout: ObjectBodyLayout = {};
   const entries: TreeEntryLayout[] = [];
-  let pos = headerLength;
+  let pos = start;
   while (pos < content.length) {
     const sp = content.indexOf(0x20, pos);
     const nul = sp < 0 ? -1 : content.indexOf(0, sp + 1);
@@ -216,6 +241,7 @@ function parseTreeBody(layout: LooseObjectLayout, hashLength: number): void {
   if (pos < content.length) {
     layout.treeTrailing = content.subarray(pos);
   }
+  return layout;
 }
 
 // ---------------------------------------------------------------------------
@@ -230,11 +256,11 @@ export interface FormatLooseObjectOptions {
   maxBodyBytes?: number;
 }
 
-function hex(n: number, width: number): string {
+export function hex(n: number, width: number): string {
   return '0x' + n.toString(16).padStart(width, '0');
 }
 
-function hexdumpLines(buf: Buffer, baseOffset: number, prefix: string, max = 64 * 1024): string[] {
+export function hexdumpLines(buf: Buffer, baseOffset: number, prefix: string, max = 64 * 1024): string[] {
   const out: string[] = [];
   const shown = buf.subarray(0, max);
   for (let i = 0; i < shown.length; i += 16) {
@@ -250,7 +276,7 @@ function hexdumpLines(buf: Buffer, baseOffset: number, prefix: string, max = 64 
 }
 
 /** Same heuristic as git: a NUL byte in the first 8000 bytes means binary. */
-function isBinary(buf: Buffer): boolean {
+export function isBinary(buf: Buffer): boolean {
   return buf.subarray(0, 8000).includes(0);
 }
 
@@ -295,7 +321,7 @@ function describeSignature(value: string): string | undefined {
   return d.toISOString().replace('T', ' ').replace(/\.\d{3}Z$/, '') + ' ' + sig.timezone;
 }
 
-const FLEVEL_NAMES = ['fastest', 'fast', 'default', 'maximum'];
+export const FLEVEL_NAMES = ['fastest', 'fast', 'default', 'maximum'];
 
 const SIGNATURE_KEYS = new Set(['author', 'committer', 'tagger']);
 
@@ -354,26 +380,7 @@ export function formatLooseObject(o: LooseObjectLayout, opts: FormatLooseObjectO
 
   L.push(`## 1. zlib stream (on disk)  @${hex(0, 8)}, ${z.fileSize} bytes`);
   L.push('');
-  L.push(`### 1.1 zlib header  @${hex(0, 8)}, ${z.hasDictionary ? 6 : 2} bytes`);
-  L.push(`CMF          ${hex(z.cmf, 2)}`);
-  L.push(`  method       ${z.method}${z.method === 8 ? ' (deflate)' : ' (unknown)'}`);
-  L.push(`  window       ${z.cmf >> 4} (${z.windowSize} bytes)`);
-  L.push(`FLG          ${hex(z.flg, 2)}`);
-  L.push(`  check bits   ${z.flg & 0x1f} (${z.headerCheckOk ? 'OK' : 'BAD'}: CMF*256+FLG ${z.headerCheckOk ? 'is' : 'is not'} a multiple of 31)`);
-  L.push(`  dictionary   ${z.hasDictionary ? 'yes' : 'no'}`);
-  L.push(`  FLEVEL       ${z.level} (${FLEVEL_NAMES[z.level]}; informational, set by the compressor)`);
-  if (z.dictId !== undefined) {
-    L.push(`DICTID       ${hex(z.dictId, 8)}`);
-  }
-  L.push('');
-  L.push(`### 1.2 deflate data  @${hex(z.deflateOffset, 8)}, ${z.deflateLength} bytes`);
-  L.push('(compressed bit stream; its decompressed result is section 2. Raw bytes: right-click → Open Raw File)');
-  L.push('');
-  L.push(`### 1.3 adler-32 checksum  @${hex(z.adlerOffset, 8)}, 4 bytes`);
-  L.push(`stored       ${hex(z.adlerStored, 8)}`);
-  L.push(`computed     ${hex(z.adlerComputed, 8)}  (of the decompressed content)`);
-  L.push(`result       ${adlerOk ? 'OK' : 'MISMATCH'}`);
-  L.push('');
+  L.push(...formatZlibLines(z, '1', 'section 2'));
   if (z.trailing.length) {
     L.push(`### 1.4 bytes after the zlib stream  @${hex(z.adlerOffset + 4, 8)}, ${z.trailing.length} bytes`);
     L.push('(not part of the object; git normally writes none)');
@@ -392,10 +399,51 @@ export function formatLooseObject(o: LooseObjectLayout, opts: FormatLooseObjectO
   L.push('');
   L.push(`### 2.2 body (${o.type})  @d${hex(o.headerLength, 6)}, ${o.body.length} bytes`);
 
-  if (o.headerLines) {
+  L.push(...formatBodyLines(o.type, o.content, o.headerLength, o, max, o.computedOid.length));
+  L.push('');
+  return L.join('\n');
+}
+
+/**
+ * Lines describing the fields of a zlib stream (header, deflate range, adler-32).
+ * @param section section number prefix, e.g. "1" -> "### 1.1 zlib header"
+ */
+export function formatZlibLines(z: ZlibLayout, section: string, resultName: string): string[] {
+  const L: string[] = [];
+  const adlerOk = z.adlerStored === z.adlerComputed;
+  L.push(`### ${section}.1 zlib header  @${hex(z.offset, 8)}, ${z.hasDictionary ? 6 : 2} bytes`);
+  L.push(`CMF          ${hex(z.cmf, 2)}`);
+  L.push(`  method       ${z.method}${z.method === 8 ? ' (deflate)' : ' (unknown)'}`);
+  L.push(`  window       ${z.cmf >> 4} (${z.windowSize} bytes)`);
+  L.push(`FLG          ${hex(z.flg, 2)}`);
+  L.push(`  check bits   ${z.flg & 0x1f} (${z.headerCheckOk ? 'OK' : 'BAD'}: CMF*256+FLG ${z.headerCheckOk ? 'is' : 'is not'} a multiple of 31)`);
+  L.push(`  dictionary   ${z.hasDictionary ? 'yes' : 'no'}`);
+  L.push(`  FLEVEL       ${z.level} (${FLEVEL_NAMES[z.level]}; informational, set by the compressor)`);
+  if (z.dictId !== undefined) {
+    L.push(`DICTID       ${hex(z.dictId, 8)}`);
+  }
+  L.push('');
+  L.push(`### ${section}.2 deflate data  @${hex(z.deflateOffset, 8)}, ${z.deflateLength} bytes`);
+  L.push(`(compressed bit stream; its decompressed result is ${resultName}. Raw bytes: right-click → Open Raw File)`);
+  L.push('');
+  L.push(`### ${section}.3 adler-32 checksum  @${hex(z.adlerOffset, 8)}, 4 bytes`);
+  L.push(`stored       ${hex(z.adlerStored, 8)}`);
+  L.push(`computed     ${hex(z.adlerComputed, 8)}  (of the decompressed content)`);
+  L.push(`result       ${adlerOk ? 'OK' : 'MISMATCH'}`);
+  L.push('');
+  return L;
+}
+
+/** Lines describing an object body (commit/tag header lines + message, tree entries, blob content). */
+export function formatBodyLines(
+  type: string, content: Buffer, start: number, b: ObjectBodyLayout, max: number, oidLength: number,
+): string[] {
+  const L: string[] = [];
+  const body = content.subarray(start);
+  if (b.headerLines) {
     L.push('#   header lines are "<key> <value>\\n"; a line starting with a space continues the previous value');
     L.push('');
-    for (const h of o.headerLines) {
+    for (const h of b.headerLines) {
       const at = `@d${hex(h.offset, 6)}`;
       if (h.continuation) {
         L.push(`${at}  ${''.padEnd(10)} ${h.value}`);
@@ -404,33 +452,32 @@ export function formatLooseObject(o: LooseObjectLayout, opts: FormatLooseObjectO
       const note = SIGNATURE_KEYS.has(h.key) ? describeSignature(h.value) : undefined;
       L.push(`${at}  ${h.key.padEnd(10)} ${h.value}${note ? `   (${note})` : ''}`);
     }
-    if (o.blankLineOffset !== undefined && o.blankLineOffset >= 0) {
-      L.push(`@d${hex(o.blankLineOffset, 6)}  (empty line: end of headers)`);
+    if (b.blankLineOffset !== undefined && b.blankLineOffset >= 0) {
+      L.push(`@d${hex(b.blankLineOffset, 6)}  (empty line: end of headers)`);
       L.push('');
-      L.push(`message  @d${hex(o.messageOffset!, 6)}, ${o.message!.length} bytes`);
-      L.push(...textLines(o.message!, o.messageOffset!, max));
+      L.push(`message  @d${hex(b.messageOffset!, 6)}, ${b.message!.length} bytes`);
+      L.push(...textLines(b.message!, b.messageOffset!, max));
     } else {
       L.push('(no empty line: this object has no message)');
     }
-  } else if (o.treeEntries) {
+  } else if (b.treeEntries) {
     L.push('#   each entry is "<mode> <name>\\0" followed by the raw object id bytes');
     L.push('');
-    L.push(`#  offset     mode    object${' '.repeat(o.computedOid.length - 6)}  name   (kind)`);
-    for (const e of o.treeEntries) {
+    L.push(`#  offset     mode    object${' '.repeat(oidLength - 6)}  name   (kind)`);
+    for (const e of b.treeEntries) {
       L.push(`@d${hex(e.offset, 6)}  ${e.mode.padStart(6)}  ${e.oid}  ${e.name}   (${describeTreeMode(e.mode)})`);
     }
-    if (o.treeTrailing) {
-      L.push(`(${o.treeTrailing.length} byte(s) at the end do not form a complete entry)`);
-      L.push(...hexdumpLines(o.treeTrailing, o.content.length - o.treeTrailing.length, '    '));
+    if (b.treeTrailing) {
+      L.push(`(${b.treeTrailing.length} byte(s) at the end do not form a complete entry)`);
+      L.push(...hexdumpLines(b.treeTrailing, content.length - b.treeTrailing.length, '    '));
     }
-  } else if (o.type === 'blob' && !isBinary(o.body)) {
+  } else if (type === 'blob' && !isBinary(body)) {
     L.push('#   text content, one stored line per line below');
-    L.push(...textLines(o.body, o.headerLength, max));
+    L.push(...textLines(body, start, max));
   } else {
-    L.push(o.type === 'blob' ? '#   binary content (hex dump, offsets in the decompressed content)' :
-      `#   unknown object type "${o.type}" (hex dump)`);
-    L.push(...hexdumpLines(o.body, o.headerLength, '    ', max));
+    L.push(type === 'blob' ? '#   binary content (hex dump, offsets in the decompressed content)' :
+      `#   unknown object type "${type}" (hex dump)`);
+    L.push(...hexdumpLines(body, start, '    ', max));
   }
-  L.push('');
-  return L.join('\n');
+  return L;
 }

@@ -12,6 +12,8 @@ async function main() {
   fs.writeFileSync(path.join(repo, 'a.txt'), 'hello\n');
   execFileSync('git', ['-C', repo, 'add', '.']);
   execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'init']);
+  // Also pack the objects (without deleting the loose copies) so the pack views can be tested.
+  execFileSync('git', ['-C', repo, 'repack', '-q']);
 
   const extensionDevelopmentPath = path.resolve(__dirname, '../../..');
   const extensionTestsPath = path.resolve(__dirname, './suite');

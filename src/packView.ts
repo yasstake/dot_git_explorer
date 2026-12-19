@@ -1,0 +1,148 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import * as vscode from 'vscode';
+import { formatPackIndex, parsePackIndex } from './git/packIndex';
+import { formatPack, formatPackEntry, listPacks, PackReader, parsePack } from './git/packFile';
+import { buildRefLabels, listRefs } from './git/refs';
+import { locateObject, readObjectContent } from './git/store';
+import { hashLengthFor } from './gitDir';
+import { ObjectViewProvider, OBJECT_SCHEME } from './objectView';
+
+export const PACK_INDEX_SCHEME = 'dotgit-idx';
+export const PACK_SCHEME = 'dotgit-pack';
+export const PACK_ENTRY_SCHEME = 'dotgit-packobj';
+
+/** Above this size the .pack view is not built (it reads the whole file to check its checksum). */
+const MAX_PACK_VIEW_BYTES = 512 * 1024 * 1024;
+
+function makeUri(scheme: string, filePath: string, params: Record<string, string>): vscode.Uri {
+  return vscode.Uri.from({ scheme, path: vscode.Uri.file(filePath).path, query: new URLSearchParams(params).toString() });
+}
+
+function fromUri(uri: vscode.Uri): { filePath: string; params: URLSearchParams; gitDir: string } {
+  const filePath = vscode.Uri.file(uri.path).fsPath;
+  const params = new URLSearchParams(uri.query);
+  // objects/pack/<file> -> gitDir is three levels up
+  const gitDir = params.get('gitDir') ?? path.dirname(path.dirname(path.dirname(filePath)));
+  return { filePath, params, gitDir };
+}
+
+function errorText(what: string, err: unknown): string {
+  return `Could not decode ${what}\n\n${err instanceof Error ? err.message : String(err)}\n`;
+}
+
+/** Read-only views of .idx files, .pack files and single packed entries. */
+export class PackViewProvider implements vscode.TextDocumentContentProvider, vscode.Disposable {
+  private readonly changeEmitter = new vscode.EventEmitter<vscode.Uri>();
+  readonly onDidChange = this.changeEmitter.event;
+
+  static indexUri(idxPath: string, gitDir: string): vscode.Uri {
+    return makeUri(PACK_INDEX_SCHEME, idxPath, { gitDir });
+  }
+
+  static packUri(packPath: string, gitDir: string): vscode.Uri {
+    return makeUri(PACK_SCHEME, packPath, { gitDir });
+  }
+
+  static entryUri(packPath: string, offset: number, gitDir: string): vscode.Uri {
+    return makeUri(PACK_ENTRY_SCHEME, packPath, { gitDir, offset: String(offset) });
+  }
+
+  async provideTextDocumentContent(uri: vscode.Uri): Promise<string> {
+    const { filePath, params, gitDir } = fromUri(uri);
+    const hashLength = await hashLengthFor(gitDir);
+    if (uri.scheme === PACK_INDEX_SCHEME) {
+      try {
+        return formatPackIndex(parsePackIndex(await fs.promises.readFile(filePath), hashLength));
+      } catch (err) {
+        return errorText(filePath, err);
+      }
+    }
+    if (uri.scheme === PACK_SCHEME) {
+      try {
+        const size = (await fs.promises.stat(filePath)).size;
+        if (size > MAX_PACK_VIEW_BYTES) {
+          return `${filePath}\n\nThis pack is ${size} bytes; the pack view is limited to ${MAX_PACK_VIEW_BYTES} bytes.\n` +
+            'Open the .idx next to it to list its objects, and click an object id there to open one entry.\n';
+        }
+        const idxPath = filePath.replace(/\.pack$/, '.idx');
+        const idx = await fs.promises.readFile(idxPath).then((b) => parsePackIndex(b, hashLength), () => undefined);
+        return formatPack(parsePack(await fs.promises.readFile(filePath), idx, hashLength));
+      } catch (err) {
+        return errorText(filePath, err);
+      }
+    }
+    // PACK_ENTRY_SCHEME
+    const offset = Number(params.get('offset'));
+    let reader: PackReader | undefined;
+    try {
+      reader = await PackReader.open(filePath, hashLength, (oid) => readObjectContent(gitDir, oid, hashLength));
+      const raw = await reader.readEntry(offset);
+      let resolved, resolveError: string | undefined;
+      try {
+        resolved = await reader.resolve(offset);
+      } catch (err) {
+        resolveError = err instanceof Error ? err.message : String(err);
+      }
+      const refs = await listRefs(gitDir).catch(() => []);
+      return formatPackEntry(raw, resolved, resolveError, {
+        packName: path.basename(filePath),
+        labels: buildRefLabels(refs),
+        baseOid: raw.header.baseOffset !== undefined ? reader.oidAt(raw.header.baseOffset) : undefined,
+      });
+    } catch (err) {
+      return errorText(`entry at offset ${offset} of ${filePath}`, err);
+    } finally {
+      reader?.close();
+    }
+  }
+
+  /** Re-render open entry views (ref labels may have changed). */
+  refreshAll(): void {
+    for (const doc of vscode.workspace.textDocuments) {
+      if (doc.uri.scheme === PACK_ENTRY_SCHEME) {
+        this.changeEmitter.fire(doc.uri);
+      }
+    }
+  }
+
+  dispose(): void {
+    this.changeEmitter.dispose();
+  }
+}
+
+/** Makes object ids clickable in every decoded view: opens the loose object or the packed entry. */
+export class ObjectLinkProvider implements vscode.DocumentLinkProvider {
+  static readonly schemes = [OBJECT_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PACK_ENTRY_SCHEME];
+
+  async provideDocumentLinks(doc: vscode.TextDocument, token: vscode.CancellationToken): Promise<vscode.DocumentLink[]> {
+    const { gitDir } = fromUri(doc.uri);
+    const hashLength = await hashLengthFor(gitDir);
+    const packs = await listPacks(gitDir);
+    const links: vscode.DocumentLink[] = [];
+    const targets = new Map<string, vscode.Uri | undefined>();
+    const re = hashLength === 32 ? /\b[0-9a-f]{64}\b/g : /\b[0-9a-f]{40}\b/g;
+    const text = doc.getText();
+    let count = 0;
+    for (let m = re.exec(text); m; m = re.exec(text)) {
+      if (token.isCancellationRequested || ++count > 50000) {
+        break;
+      }
+      const oid = m[0];
+      if (!targets.has(oid)) {
+        const loc = await locateObject(gitDir, oid, hashLength, packs);
+        targets.set(oid, !loc ? undefined : loc.kind === 'loose'
+          ? ObjectViewProvider.uriFor(loc.path, gitDir)
+          : PackViewProvider.entryUri(loc.packPath, loc.offset, gitDir));
+      }
+      const target = targets.get(oid);
+      if (target) {
+        const link = new vscode.DocumentLink(
+          new vscode.Range(doc.positionAt(m.index), doc.positionAt(m.index + oid.length)), target);
+        link.tooltip = 'Open this object';
+        links.push(link);
+      }
+    }
+    return links;
+  }
+}

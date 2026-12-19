@@ -43,5 +43,28 @@ export async function run(): Promise<void> {
   assert.match(objText, /PART 2  FILE LAYOUT/);
   assert.match(objText, /type         commit/);
   assert.match(objText, /refs here    HEAD -> main/);
+
+  // The .idx and .pack files open decoded.
+  const packDir = (await provider.getChildren(objects)).find((n) => n.relPath.endsWith('pack'))!;
+  for (const node of await provider.getChildren(packDir)) {
+    const it = provider.getTreeItem(node);
+    if (node.relPath.endsWith('.pack') || node.relPath.endsWith('.idx')) {
+      assert.match(it.contextValue ?? '', /^gitEntry\.file\.(pack|packIndex)$/);
+      await vscode.commands.executeCommand(it.command!.command, ...(it.command!.arguments ?? []));
+      const t = vscode.window.activeTextEditor?.document.getText() ?? '';
+      assert.match(t, /PART 2  FILE LAYOUT/);
+      assert.match(t, new RegExp(commitOid));
+    }
+    if (node.relPath.endsWith('.pack')) {
+      // The pack node also expands to the objects stored in it; each opens its entry view.
+      assert.equal(it.collapsibleState, vscode.TreeItemCollapsibleState.Collapsed);
+      const children = await provider.getChildren(node);
+      const commitChild = children.find((c) => c.packEntry?.oid === commitOid)!;
+      assert.ok(commitChild, 'commit not listed under the pack');
+      const ci = provider.getTreeItem(commitChild);
+      await vscode.commands.executeCommand(ci.command!.command, ...(ci.command!.arguments ?? []));
+      assert.match(vscode.window.activeTextEditor?.document.getText() ?? '', /PART 2  ENTRY LAYOUT/);
+    }
+  }
   console.log('integration test passed');
 }

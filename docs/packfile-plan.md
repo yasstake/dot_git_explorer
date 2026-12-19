@@ -1,5 +1,7 @@
 # packfile 対応の計画
 
+> 状況: 手順 1〜5 は実装済み（`src/git/packIndex.ts`, `src/git/packFile.ts`, `src/packView.ts`）。「後回し」の項目は未対応。
+
 `git gc` 後や clone 直後のリポジトリでは、ほとんどのオブジェクトが `.git/objects/pack/pack-*.pack` に入っていて loose object が無い。packfile を読めないと実用上ほぼ何も表示できないので、次の優先課題になる。
 
 ## フォーマット要点
