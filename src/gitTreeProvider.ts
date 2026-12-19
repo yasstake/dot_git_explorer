@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
 import {
-  describeEntry, hashLengthFor, isCommitGraph, isIndexFile, isKnownBinary, isLooseObject, isMultiPackIndex, isPackFile, isPackIndex, isReflog, listDir,
+  describeEntry, hashLengthFor, isCommitGraph, isIndexFile, isKnownBinary, isLooseObject, isMultiPackIndex, isPackBitmap, isPackFile, isPackIndex, isReflog, isRevIndex, listDir,
   resolveGitDir,
 } from './gitDir';
 import { PackReader } from './git/packFile';
@@ -123,6 +123,18 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
         };
         item.iconPath = new vscode.ThemeIcon(isIdx ? 'list-ordered' : 'package');
         item.contextValue = isIdx ? 'gitEntry.file.packIndex' : 'gitEntry.file.pack';
+      } else if (isRevIndex(node.relPath) || isPackBitmap(node.relPath)) {
+        const isRev = isRevIndex(node.relPath);
+        item.command = {
+          command: 'vscode.open',
+          title: isRev ? 'Open Decoded Reverse Index' : 'Open Decoded Bitmap',
+          arguments: [
+            isRev ? PackViewProvider.revUri(node.fullPath, node.gitDir) : PackViewProvider.bitmapUri(node.fullPath, node.gitDir),
+            { preview: true },
+          ],
+        };
+        item.iconPath = new vscode.ThemeIcon(isRev ? 'arrow-swap' : 'symbol-array');
+        item.contextValue = isRev ? 'gitEntry.file.rev' : 'gitEntry.file.bitmap';
       } else if (isCommitGraph(node.relPath) || isMultiPackIndex(node.relPath)) {
         const isGraph = isCommitGraph(node.relPath);
         item.command = {

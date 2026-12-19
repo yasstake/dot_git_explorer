@@ -75,7 +75,7 @@
         },
         {
           "command": "dotGitExplorer.openRaw",
-          "when": "view == dotGitExplorer && viewItem =~ /^gitEntry\\.file\\.(index|object|pack|packIndex|commitGraph|midx|reflog)$/"
+          "when": "view == dotGitExplorer && viewItem =~ /^gitEntry\\.file\\.(index|object|pack|packIndex|commitGraph|midx|reflog|rev|bitmap)$/"
         }
       ],
       "commandPalette": [

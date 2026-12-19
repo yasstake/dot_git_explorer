@@ -5,7 +5,7 @@ import { INDEX_SCHEME, IndexViewProvider } from './indexView';
 import { REFLOG_SCHEME, ReflogViewProvider } from './reflogView';
 import { OBJECT_SCHEME, ObjectViewProvider } from './objectView';
 import {
-  ObjectLinkProvider, PACK_ENTRY_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PackViewProvider,
+  BITMAP_SCHEME, ObjectLinkProvider, PACK_ENTRY_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PackViewProvider, REV_SCHEME,
 } from './packView';
 
 export function activate(context: vscode.ExtensionContext): { provider: GitTreeProvider } {
@@ -61,6 +61,8 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     vscode.workspace.registerTextDocumentContentProvider(PACK_INDEX_SCHEME, packView),
     vscode.workspace.registerTextDocumentContentProvider(PACK_SCHEME, packView),
     vscode.workspace.registerTextDocumentContentProvider(PACK_ENTRY_SCHEME, packView),
+    vscode.workspace.registerTextDocumentContentProvider(REV_SCHEME, packView),
+    vscode.workspace.registerTextDocumentContentProvider(BITMAP_SCHEME, packView),
     vscode.languages.registerDocumentLinkProvider(
       ObjectLinkProvider.schemes.map((scheme) => ({ scheme })),
       new ObjectLinkProvider(),

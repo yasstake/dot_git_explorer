@@ -55,6 +55,13 @@ export async function run(): Promise<void> {
       assert.match(t, /PART 2  FILE LAYOUT/);
       assert.match(t, new RegExp(commitOid));
     }
+    if (node.relPath.endsWith('.bitmap') || node.relPath.endsWith('.rev')) {
+      assert.match(it.contextValue ?? '', /^gitEntry\.file\.(bitmap|rev)$/);
+      await vscode.commands.executeCommand(it.command!.command, ...(it.command!.arguments ?? []));
+      const t = vscode.window.activeTextEditor?.document.getText() ?? '';
+      assert.match(t, /PART 2  FILE LAYOUT/);
+      assert.match(t, new RegExp(commitOid));
+    }
     if (node.relPath.endsWith('multi-pack-index')) {
       assert.equal(it.contextValue, 'gitEntry.file.midx');
       await vscode.commands.executeCommand(it.command!.command, ...(it.command!.arguments ?? []));

@@ -13,6 +13,10 @@ VS Code に依存しない純粋な Node モジュール。拡張側（ツリー
 | `commitGraph.ts` | commit-graph（単体・分割チェーン）のデコードと表示 |
 | `multiPackIndex.ts` | multi-pack-index のデコードと表示 |
 | `reflog.ts` | reflog（`logs/` 配下）の1行ずつの分解と表示 |
+| `revIndex.ts` | 逆引きインデックス（.rev）のデコードと表示 |
+| `ewah.ts` | EWAH 圧縮ビットマップの展開 |
+| `bitmapFile.ts` | 到達可能性ビットマップ（.bitmap）のデコード、XOR チェーンの解決、表示 |
+| `packContext.ts` | .rev / .bitmap が対応する .idx / multi-pack-index を探して位置を oid に対応づける |
 | `store.ts` | loose / pack を問わず oid から object を探して読む入口 |
 | `indexFile.ts` | `.git/index` のデコードと表示 |
 | `format.ts` | デコード結果を読み取り専用テキストに整形（バイナリ blob は hexdump）|
@@ -23,7 +27,7 @@ VS Code に依存しない純粋な Node モジュール。拡張側（ツリー
 
 ## 制限（未対応）
 
-- `.rev`、`.mtimes`、`.bitmap` の解析。
+- `.mtimes` と、ビットマップの pseudo-merge 拡張（hexdump のみ）の解析。
 - 増分 multi-pack-index（`multi-pack-index.d/`）は実データで未検証。
 - 2 GiB を超える pack の実データでの検証（large offset は単体ロジックのみ）。
 - loose な annotated tag の peel（packed-refs の `^` 行があるときだけ peel 先にラベルを付ける）。
