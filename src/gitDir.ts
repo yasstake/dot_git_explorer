@@ -122,6 +122,8 @@ export function isKnownBinary(relPath: string): boolean {
     /^objects\/[0-9a-f]{2}\/[0-9a-f]{38,62}$/.test(p) ||
     /^objects\/pack\/.+\.(pack|idx|rev|bitmap|mtimes)$/.test(p) ||
     isCommitGraph(p) ||
+    isRevIndex(p) ||
+    isPackBitmap(p) ||
     isMultiPackIndex(p) ||
     /^modules\/.+\/index$/.test(p)
   );
@@ -161,6 +163,18 @@ export function isMultiPackIndex(relPath: string): boolean {
 export function isReflog(relPath: string): boolean {
   const p = relPath.split(path.sep).join('/');
   return /^(?:worktrees\/[^/]+\/)?logs\/.+/.test(p);
+}
+
+/** True for reverse index files (pack-*.rev, multi-pack-index-*.rev). */
+export function isRevIndex(relPath: string): boolean {
+  const p = relPath.split(path.sep).join('/');
+  return /^objects\/pack\/(?:pack|multi-pack-index)-[^/]+\.rev$/.test(p);
+}
+
+/** True for reachability bitmap files (pack-*.bitmap, multi-pack-index-*.bitmap). */
+export function isPackBitmap(relPath: string): boolean {
+  const p = relPath.split(path.sep).join('/');
+  return /^objects\/pack\/(?:pack|multi-pack-index)-[^/]+\.bitmap$/.test(p);
 }
 
 /** True for index files (the staging area) that can be shown with the decoded index view. */

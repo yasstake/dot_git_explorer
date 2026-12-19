@@ -3,6 +3,9 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { formatPackIndex, parsePackIndex } from './git/packIndex';
 import { formatPack, formatPackEntry, listPacks, PackReader, parsePack } from './git/packFile';
+import { formatBitmap, parseBitmap } from './git/bitmapFile';
+import { loadPackContext } from './git/packContext';
+import { formatRevIndex, parseRevIndex } from './git/revIndex';
 import { buildRefLabels, listRefs } from './git/refs';
 import { locateObject, readObjectContent } from './git/store';
 import { hashLengthFor } from './gitDir';
@@ -13,6 +16,8 @@ import { REFLOG_SCHEME } from './reflogView';
 export const PACK_INDEX_SCHEME = 'dotgit-idx';
 export const PACK_SCHEME = 'dotgit-pack';
 export const PACK_ENTRY_SCHEME = 'dotgit-packobj';
+export const REV_SCHEME = 'dotgit-rev';
+export const BITMAP_SCHEME = 'dotgit-bitmap';
 
 /** Above this size the .pack view is not built (it reads the whole file to check its checksum). */
 const MAX_PACK_VIEW_BYTES = 512 * 1024 * 1024;
@@ -46,6 +51,14 @@ export class PackViewProvider implements vscode.TextDocumentContentProvider, vsc
     return makeUri(PACK_SCHEME, packPath, { gitDir });
   }
 
+  static revUri(filePath: string, gitDir: string): vscode.Uri {
+    return makeUri(REV_SCHEME, filePath, { gitDir });
+  }
+
+  static bitmapUri(filePath: string, gitDir: string): vscode.Uri {
+    return makeUri(BITMAP_SCHEME, filePath, { gitDir });
+  }
+
   static entryUri(packPath: string, offset: number, gitDir: string): vscode.Uri {
     return makeUri(PACK_ENTRY_SCHEME, packPath, { gitDir, offset: String(offset) });
   }
@@ -56,6 +69,25 @@ export class PackViewProvider implements vscode.TextDocumentContentProvider, vsc
     if (uri.scheme === PACK_INDEX_SCHEME) {
       try {
         return formatPackIndex(parsePackIndex(await fs.promises.readFile(filePath), hashLength));
+      } catch (err) {
+        return errorText(filePath, err);
+      }
+    }
+    if (uri.scheme === REV_SCHEME || uri.scheme === BITMAP_SCHEME) {
+      try {
+        const buf = await fs.promises.readFile(filePath);
+        const ctx = await loadPackContext(filePath, hashLength).catch(() => undefined);
+        const note = ctx?.note ? `# NOTE: ${ctx.note}\n` : '';
+        if (uri.scheme === REV_SCHEME) {
+          const r = parseRevIndex(buf);
+          const matches = ctx && ctx.checksum === r.packChecksum && ctx.oids.length === r.positions.length;
+          return note + formatRevIndex(r, matches ? {
+            oids: ctx.oids, offsets: ctx.offsets, packIds: ctx.packIds, packNames: ctx.packNames, indexName: ctx.indexName,
+          } : {});
+        }
+        const b = parseBitmap(buf, hashLength, ctx?.oids.length);
+        const matches = ctx && ctx.checksum === b.packChecksum;
+        return note + formatBitmap(b, matches ? { oids: ctx.oids, packOrderOids: ctx.packOrderOids } : {});
       } catch (err) {
         return errorText(filePath, err);
       }
@@ -117,6 +149,7 @@ export class PackViewProvider implements vscode.TextDocumentContentProvider, vsc
 export class ObjectLinkProvider implements vscode.DocumentLinkProvider {
   static readonly schemes = [
     OBJECT_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PACK_ENTRY_SCHEME, COMMIT_GRAPH_SCHEME, MIDX_SCHEME, REFLOG_SCHEME,
+    REV_SCHEME, BITMAP_SCHEME,
   ];
 
   async provideDocumentLinks(doc: vscode.TextDocument, token: vscode.CancellationToken): Promise<vscode.DocumentLink[]> {

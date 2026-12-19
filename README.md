@@ -36,6 +36,12 @@ A VS Code extension that shows the contents of your workspace's `.git` directory
   order (OIDF, OIDL, CDAT, GDA2/GDO2, EDGE, BIDX/BDAT Bloom filters, BASE) and the checksum.
 - Click `objects/pack/multi-pack-index` to see one row per object (pack and offset), then the
   header, chunk table and every chunk (PNAM, OIDF, OIDL, OOFF, LOFF, RIDX, BTMP) and the checksum.
+- Click a reverse index (`objects/pack/*.rev`) to see, for each object in pack order, its
+  position in the `.idx` / multi-pack-index with its id and offset, then every field in byte order.
+- Click a reachability bitmap (`objects/pack/*.bitmap`) to see the header, the four type
+  bitmaps and every commit's bitmap with each EWAH word as stored, the lookup table and the
+  name-hash cache. The objects reachable from each bitmapped commit (decoded and with the XOR
+  chains undone) are shown separately, marked as computed by the viewer.
 - Click a reflog (`logs/HEAD`, `logs/refs/...`) to see the entries newest first like
   `git reflog` (`main@{0}`, `main@{1}`, ...), then every line in file order split into old
   object, new object, name, email, time, timezone and message (created / moved / deleted and
