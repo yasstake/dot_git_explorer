@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.2
+
+- Snapshot button on the `.git` view title: take a snapshot, run a git command, and see what it
+  touched. Files added after the snapshot are green (`A`), changed files yellow (`M`), folders
+  holding changes are marked, and the view message counts added / changed / removed files. A list
+  command shows every change, removed files included. The stop button clears the snapshot.
+
 ## 0.0.1
 
 First release.
