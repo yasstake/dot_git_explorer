@@ -135,6 +135,14 @@ export function formatRefFile(r: RefFile, opts: FormatRefFileOptions = {}): stri
       L.push(`  => ${last.oid}${describeObject(last.oid, objects)}`);
     }
   }
+  const oidLines = r.lines.filter((l) => l.kind === 'oid');
+  if (!opts.chain && oidLines.length) {
+    // MERGE_HEAD of an octopus merge: one commit per line.
+    L.push(`${oidLines.length} object id(s)${r.name === 'MERGE_HEAD' ? ' being merged into HEAD (one per branch merged)' : ''}:`);
+    for (const l of oidLines) {
+      L.push(`  ${l.oid}${describeObject(l.oid!, objects)}`);
+    }
+  }
   const packedRefs = r.lines.filter((l) => l.kind === 'packed');
   if (packedRefs.length) {
     L.push(`${packedRefs.length} packed ref(s):`);

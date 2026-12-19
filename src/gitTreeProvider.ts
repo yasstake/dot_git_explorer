@@ -1,8 +1,8 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
 import {
-  describeEntry, hashLengthFor, isCommitGraph, isIndexFile, isKnownBinary, isLooseObject, isMultiPackIndex, isPackBitmap, isPackFile, isPackIndex, isRefFile, isReflog, isRevIndex, listDir,
-  resolveGitDir,
+  describeEntry, hashLengthFor, isCommitGraph, isIndexFile, isKnownBinary, isLooseObject, isMtimes, isMultiPackIndex, isNestedGitDir, isPackBitmap,
+  isPackFile, isPackIndex, isRefFile, isReflog, isRevIndex, listDir, resolveGitDir,
 } from './gitDir';
 import { listPacks, PackReader } from './git/packFile';
 import { ObjectLink, objectChildren, refTargets } from './git/objectWalk';
@@ -13,7 +13,15 @@ import { ObjectViewProvider } from './objectView';
 import { PackViewProvider } from './packView';
 import { ReflogViewProvider } from './reflogView';
 import { RefViewProvider } from './refView';
+import { stateFileSpec, StateKind } from './git/stateFiles';
+import { StateViewProvider } from './stateView';
 
+const STATE_ICONS: Partial<Record<StateKind, string>> = {
+  config: 'settings-gear', description: 'note', exclude: 'eye-closed', attributes: 'symbol-property', sparse: 'filter',
+  hook: 'zap', message: 'comment', todo: 'checklist', bisectLog: 'search', shallow: 'fold', alternates: 'link',
+  keep: 'lock', promisor: 'cloud-download', patch: 'diff', mbox: 'mail', pathLink: 'link', infoPacks: 'package',
+  infoRefs: 'references', graphChain: 'layers', authorScript: 'person',
+};
 /** One object stored inside a .pack file, shown as a child of the pack node. */
 export interface PackEntryInfo {
   offset: number;
@@ -109,7 +117,7 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
       uri,
       expandable ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None,
     );
-    item.description = describeEntry(node.relPath);
+    item.description = node.fullPath === node.gitDir ? 'submodule git dir' : describeEntry(node.relPath);
     item.tooltip = node.fullPath;
     item.contextValue = node.isDirectory ? 'gitEntry.dir' : 'gitEntry.file';
 
@@ -185,6 +193,20 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
         };
         item.iconPath = new vscode.ThemeIcon('history');
         item.contextValue = 'gitEntry.file.reflog';
+      } else if (stateFileSpec(node.relPath) || isMtimes(node.relPath)) {
+        // Small text files (config, hooks, messages, rebase / cherry-pick / bisect state, ...) and .mtimes,
+        // shown line by line with what each line means; Open Raw File shows the file itself.
+        const spec = stateFileSpec(node.relPath);
+        item.command = {
+          command: 'vscode.open',
+          title: 'Open Decoded File',
+          arguments: [StateViewProvider.uriFor(node.fullPath, node.gitDir), { preview: true }],
+        };
+        item.iconPath = new vscode.ThemeIcon(spec ? STATE_ICONS[spec.kind] ?? 'file-text' : 'clock');
+        if (spec?.kind === 'hook' && !node.relPath.endsWith('.sample')) {
+          item.iconPath = new vscode.ThemeIcon('zap', new vscode.ThemeColor('charts.yellow'));
+        }
+        item.contextValue = 'gitEntry.file.text';
       } else if (isKnownBinary(node.relPath)) {
         // Let VS Code pick a suitable editor (it offers "open anyway" / hex editor for binaries).
         item.command = { command: 'vscode.open', title: 'Open', arguments: [uri] };
@@ -319,7 +341,13 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
     }
     try {
       const entries = await listDir(node.fullPath);
-      return entries.map((e) => new GitNode(e.fullPath, node.gitDir, e.isDirectory));
+      const out: GitNode[] = [];
+      for (const e of entries) {
+        // A submodule's git dir (modules/<name>) becomes the git dir of everything below it.
+        const nested = e.isDirectory && (await isNestedGitDir(node.gitDir, e.fullPath));
+        out.push(new GitNode(e.fullPath, nested ? e.fullPath : node.gitDir, e.isDirectory));
+      }
+      return out;
     } catch (err) {
       vscode.window.showWarningMessage(`Dot Git Explorer: cannot read ${node.fullPath}: ${String(err)}`);
       return [];

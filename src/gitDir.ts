@@ -1,6 +1,7 @@
 // Pure Node.js helpers (no `vscode` import) so they can be unit-tested.
 import * as fs from 'fs';
 import * as path from 'path';
+import { stateFileSpec } from './git/stateFiles';
 
 export interface DirEntry {
   name: string;
@@ -101,6 +102,16 @@ export function describeEntry(relPath: string): string | undefined {
     'logs': 'reflogs',
     'worktrees': 'linked worktrees',
     'modules': 'submodule repos',
+    'branches': 'old remote shorthands (unused)',
+    'rebase-merge': 'rebase in progress (interactive / merge backend)',
+    'rebase-apply': 'rebase --apply or git am in progress',
+    'sequencer': 'cherry-pick / revert in progress',
+    'rr-cache': 'recorded conflict resolutions (rerere)',
+    'REBASE_HEAD': 'commit being rebased',
+    'CHERRY_PICK_HEAD': 'commit being cherry-picked',
+    'REVERT_HEAD': 'commit being reverted',
+    'AUTO_MERGE': 'tree of the conflicted merge',
+    'BISECT_HEAD': 'bisect --no-checkout position',
   };
   if (known[p]) {
     return known[p];
@@ -111,7 +122,16 @@ export function describeEntry(relPath: string): string | undefined {
   if (/^objects\/[0-9a-f]{2}\/[0-9a-f]{38}$/.test(p)) {
     return 'loose object (zlib)';
   }
-  return undefined;
+  if (/^objects\/pack\/[^/]+\.mtimes$/.test(p)) {
+    return 'cruft pack mtimes (binary)';
+  }
+  if (/^worktrees\/[^/]+$/.test(p)) {
+    return 'linked worktree state';
+  }
+  if (/^modules\/[^/]+$/.test(p)) {
+    return 'submodule';
+  }
+  return stateFileSpec(relPath)?.short;
 }
 
 /** True if the file under .git is known to be binary and should not open as text. */
@@ -181,7 +201,7 @@ export function isPackBitmap(relPath: string): boolean {
 export function isRefFile(relPath: string): boolean {
   const p = relPath.split(path.sep).join('/').replace(/^worktrees\/[^/]+\//, '');
   return (
-    /^(?:HEAD|ORIG_HEAD|FETCH_HEAD|MERGE_HEAD|CHERRY_PICK_HEAD|REVERT_HEAD|BISECT_HEAD|AUTO_MERGE|packed-refs)$/.test(p) ||
+    /^(?:HEAD|ORIG_HEAD|FETCH_HEAD|MERGE_HEAD|CHERRY_PICK_HEAD|REVERT_HEAD|REBASE_HEAD|BISECT_HEAD|AUTO_MERGE|NOTES_MERGE_PARTIAL|NOTES_MERGE_REF|packed-refs)$/.test(p) ||
     /^refs\/.+/.test(p)
   );
 }
@@ -193,8 +213,30 @@ export function isIndexFile(relPath: string): boolean {
     p === 'index' ||
     /^sharedindex\.[0-9a-f]{40,64}$/.test(p) ||
     /^worktrees\/[^/]+\/index$/.test(p) ||
+    /^(?:worktrees\/[^/]+\/)?rebase-apply\/patch-merge-index$/.test(p) ||
+    /^(?:worktrees\/[^/]+\/)?index\.stash\.\d+$/.test(p) ||
     /^modules\/.+\/index$/.test(p)
   );
+}
+
+/** True for cruft pack modification times (objects/pack/*.mtimes). */
+export function isMtimes(relPath: string): boolean {
+  const p = relPath.split(path.sep).join('/');
+  return /^objects\/pack\/[^/]+\.mtimes$/.test(p);
+}
+
+/**
+ * True for a submodule's own git dir under modules/ (it has HEAD and objects/): the tree shows
+ * its contents with that directory as the git dir, so every view works inside it too.
+ */
+export async function isNestedGitDir(gitDir: string, dir: string): Promise<boolean> {
+  const rel = path.relative(gitDir, dir).split(path.sep).join('/');
+  if (!/^modules\/.+/.test(rel)) {
+    return false;
+  }
+  const ok = (p: string, wantDir: boolean) =>
+    fs.promises.stat(path.join(dir, p)).then((st) => (wantDir ? st.isDirectory() : st.isFile()), () => false);
+  return (await ok('HEAD', false)) && (await ok('objects', true));
 }
 
 /** Object hash length for a git directory: 32 when `extensions.objectFormat = sha256`, else 20. */

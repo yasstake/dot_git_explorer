@@ -19,7 +19,10 @@ VS Code に依存しない純粋な Node モジュール。拡張側（ツリー
 | `packContext.ts` | .rev / .bitmap が対応する .idx / multi-pack-index を探して位置を oid に対応づける |
 | `refFile.ts` | HEAD・refs・packed-refs・FETCH_HEAD の1行ずつの分解と表示 |
 | `objectWalk.ts` | ref が指す object と、object が指す object（commit → tree・親、tree → エントリ、tag → 対象）の列挙 |
-| `store.ts` | loose / pack を問わず oid から object を探して読む入口 |
+| `store.ts` | loose / pack を問わず oid から object を探して読む入口、短縮 oid の解決 |
+| `configFile.ts` | config ファイル（git と同じ規則：セクション、サブセクション、クォート、エスケープ、継続行、コメント）のオフセット付き分解と表示 |
+| `stateFiles.ts` | テキスト系の小さなファイル（description、info/*、hooks、各種メッセージ、rebase-merge/・rebase-apply/・sequencer/・bisect の状態、shallow、worktrees/、objects/info/*、.keep、.promisor）の種類判定、1行ずつの解釈、表示 |
+| `mtimesFile.ts` | cruft pack の .mtimes のデコードと表示 |
 | `indexFile.ts` | `.git/index` のデコードと表示 |
 | `format.ts` | デコード結果を読み取り専用テキストに整形（バイナリ blob は hexdump）|
 
@@ -29,9 +32,9 @@ VS Code に依存しない純粋な Node モジュール。拡張側（ツリー
 
 ## 制限（未対応）
 
-- `.mtimes` と、ビットマップの pseudo-merge 拡張（hexdump のみ）の解析。
+- ビットマップの pseudo-merge 拡張（hexdump のみ）の解析。
+- `MERGE_RR` と `rr-cache/`（rerere）は中身を解釈しない（行の表示のみ／生ファイル）。
 - 増分 multi-pack-index（`multi-pack-index.d/`）は実データで未検証。
 - 2 GiB を超える pack の実データでの検証（large offset は単体ロジックのみ）。
 - loose な annotated tag の peel（packed-refs の `^` 行があるときだけ peel 先にラベルを付ける）。
-- `FETCH_HEAD` の解析。
 - SHA-256 リポジトリは oid 長から推測して扱うが未検証。

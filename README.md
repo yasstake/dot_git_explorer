@@ -53,6 +53,25 @@ A VS Code extension that shows the contents of your workspace's `.git` directory
   object, new object, name, email, time, timezone and message (created / moved / deleted and
   the action are noted). The view updates when git appends to the log. Right-click → Open Raw
   File for the text itself.
+- Click any of the small text files to see each line with its byte offset and what it means,
+  under a summary made by the viewer: `config` (and `config.worktree`, `sequencer/opts`: the
+  settings as `git config --list` shows them, with notes on well-known keys, then every section,
+  key, value and comment as stored, with unquoting and escapes explained and problems that would
+  make git refuse the file), `description`, `info/exclude`, `info/attributes`,
+  `info/sparse-checkout` (cone mode explained), hooks (which command runs each, and whether it is
+  active, a `.sample` or not executable), `COMMIT_EDITMSG` / `MERGE_MSG` / `SQUASH_MSG` / `TAG_EDITMSG`
+  (subject, body, trailers, comment and scissors lines), `MERGE_MODE`, the state of a rebase in
+  progress (`rebase-merge/`: todo list, done, onto, orig-head, author-script, ...;
+  `rebase-apply/`: patch mails, next/last, options), cherry-pick / revert (`sequencer/`), bisect
+  (`BISECT_LOG`, `BISECT_TERMS`, ...), `shallow`, linked worktrees (`worktrees/<name>/gitdir`,
+  `commondir`, `locked`), `objects/info/packs`, `objects/info/alternates`, `info/refs`, the split
+  commit-graph chain, and pack `.keep` / `.promisor` markers. Object ids (also abbreviated ones,
+  such as in a rebase todo list or a diff) are resolved and clickable.
+- Click a cruft pack's `.mtimes` to see the modification time of every object in it (with its
+  object id from the `.idx`), the header and both checksums.
+- `MERGE_HEAD`, `ORIG_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `REBASE_HEAD`, `AUTO_MERGE` open in
+  the ref view; an octopus `MERGE_HEAD` lists one commit per merged branch.
+- Submodules: `modules/<name>` is shown as a git dir of its own, so every view works inside it.
 - Short hints next to well-known entries (`refs/heads` → local branches, etc.).
 - Works with worktrees and submodules (`.git` file containing `gitdir: ...`).
 - Multi-root workspaces: one root node per repository.

@@ -27,6 +27,11 @@ export async function refTargets(gitDir: string, filePath: string): Promise<Obje
       .filter((l) => (l.kind === 'packed' || l.kind === 'fetch') && l.oid)
       .map((l) => ({ name: l.kind === 'packed' ? l.ref! : (l.text ?? '').replace(/^branch '([^']+)' of /, '$1 of '), oid: l.oid! }));
   }
+  const lines = parseRefFile(await fs.promises.readFile(filePath), name).lines.filter((l) => l.kind === 'oid');
+  if (lines.length > 1) {
+    // MERGE_HEAD of an octopus merge: one commit per line.
+    return lines.map((l, i) => ({ name: `${name} #${i + 1}`, oid: l.oid! }));
+  }
   const chain = await resolveRefChain(gitDir, name);
   const last = chain.steps[chain.steps.length - 1];
   if (!last?.oid) {

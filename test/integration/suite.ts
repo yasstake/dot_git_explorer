@@ -108,5 +108,19 @@ export async function run(): Promise<void> {
   await vscode.commands.executeCommand(li.command!.command, ...(li.command!.arguments ?? []));
   const lt = vscode.window.activeTextEditor?.document.getText() ?? '';
   assert.match(lt, new RegExp(`HEAD@\\{0\\}\\s+${commitOid}`));
+
+  // config and hook samples open decoded.
+  const cfg = top.find((n) => n.relPath === 'config')!;
+  const ci = provider.getTreeItem(cfg);
+  assert.equal(ci.contextValue, 'gitEntry.file.text');
+  await vscode.commands.executeCommand(ci.command!.command, ...(ci.command!.arguments ?? []));
+  const ct = vscode.window.activeTextEditor?.document.getText() ?? '';
+  assert.match(ct, /core\.repositoryformatversion = 0/);
+  assert.match(ct, /PART 2  FILE LAYOUT/);
+  const hooks = top.find((n) => n.relPath === 'hooks')!;
+  const sample = (await provider.getChildren(hooks)).find((n) => n.relPath.endsWith('pre-commit.sample'))!;
+  const hi = provider.getTreeItem(sample);
+  await vscode.commands.executeCommand(hi.command!.command, ...(hi.command!.arguments ?? []));
+  assert.match(vscode.window.activeTextEditor?.document.getText() ?? '', /Inactive: files ending in \.sample/);
   console.log('integration test passed');
 }

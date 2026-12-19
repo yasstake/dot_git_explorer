@@ -5,6 +5,7 @@ import { INDEX_SCHEME, IndexViewProvider } from './indexView';
 import { REFLOG_SCHEME, ReflogViewProvider } from './reflogView';
 import { REF_SCHEME, RefViewProvider } from './refView';
 import { OBJECT_SCHEME, ObjectViewProvider } from './objectView';
+import { STATE_SCHEME, StateViewProvider } from './stateView';
 import {
   BITMAP_SCHEME, ObjectLinkProvider, PACK_ENTRY_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PackViewProvider, REV_SCHEME,
 } from './packView';
@@ -48,6 +49,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
   const indexView = new IndexViewProvider();
   const reflogView = new ReflogViewProvider();
   const refView = new RefViewProvider();
+  const stateView = new StateViewProvider();
 
   context.subscriptions.push(
     provider,
@@ -59,6 +61,8 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     reflogView,
     refView,
     vscode.workspace.registerTextDocumentContentProvider(REF_SCHEME, refView),
+    stateView,
+    vscode.workspace.registerTextDocumentContentProvider(STATE_SCHEME, stateView),
     vscode.workspace.registerTextDocumentContentProvider(REFLOG_SCHEME, reflogView),
     vscode.workspace.registerTextDocumentContentProvider(COMMIT_GRAPH_SCHEME, new GraphViewProvider()),
     vscode.workspace.registerTextDocumentContentProvider(MIDX_SCHEME, new GraphViewProvider()),
