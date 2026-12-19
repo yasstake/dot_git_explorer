@@ -4,6 +4,7 @@
 //
 // Formats: https://git-scm.com/docs/gitrepository-layout
 
+import { RAW_TEXT_INTRO, rawTextSection } from './rawText';
 import { hex } from './looseObjectFile';
 import { RefStep } from './refs';
 
@@ -32,6 +33,8 @@ export interface RefLine {
 
 export interface RefFile {
   fileSize: number;
+  /** The stored bytes, for the raw text section. */
+  source?: Buffer;
   /** "HEAD", "refs/heads/main", "packed-refs", "FETCH_HEAD", ... */
   name: string;
   lines: RefLine[];
@@ -75,7 +78,7 @@ export function parseRefFile(buf: Buffer, name: string): RefFile {
     lines.push(line);
     pos = nl < 0 ? buf.length : nl + 1;
   }
-  return { fileSize: buf.length, name, lines };
+  return { fileSize: buf.length, name, lines, source: buf };
 }
 
 /** What an object id turned out to be, for the summary. */
@@ -113,9 +116,10 @@ export function formatRefFile(r: RefFile, opts: FormatRefFileOptions = {}): stri
   const objects = opts.objects;
 
   L.push(`# Git ref file ${r.name} — decoded view`);
-  L.push('# This view has two parts:');
+  L.push('# This view has three parts:');
   L.push('#   PART 1  SUMMARY      where the ref(s) lead, followed by this viewer (not stored in this file)');
   L.push('#   PART 2  FILE LAYOUT  every line of the file, in file order, split into its fields');
+  L.push(RAW_TEXT_INTRO);
   L.push('# Object ids and ref names are links: follow them to the commit, then its tree and blobs.');
   L.push('');
 
@@ -133,6 +137,14 @@ export function formatRefFile(r: RefFile, opts: FormatRefFileOptions = {}): stri
       L.push(`  -> ${missing}  (does not exist yet${steps.length ? ': e.g. a new repository with no commits' : ''})`);
     } else if (last?.oid) {
       L.push(`  => ${last.oid}${describeObject(last.oid, objects)}`);
+    }
+  }
+  const oidLines = r.lines.filter((l) => l.kind === 'oid');
+  if (!opts.chain && oidLines.length) {
+    // MERGE_HEAD of an octopus merge: one commit per line.
+    L.push(`${oidLines.length} object id(s)${r.name === 'MERGE_HEAD' ? ' being merged into HEAD (one per branch merged)' : ''}:`);
+    for (const l of oidLines) {
+      L.push(`  ${l.oid}${describeObject(l.oid!, objects)}`);
     }
   }
   const packedRefs = r.lines.filter((l) => l.kind === 'packed');
@@ -202,6 +214,7 @@ export function formatRefFile(r: RefFile, opts: FormatRefFileOptions = {}): stri
     L.push(`... (${r.lines.length - max} more lines not shown)`);
   }
   L.push(`(end of file at ${at(r.fileSize)})`);
+  L.push(...rawTextSection(r.source));
   L.push('');
   return L.join('\n');
 }

@@ -24,8 +24,7 @@ A VS Code extension that shows the contents of your workspace's `.git` directory
   CRC-32s, offsets, large offsets and both checksums.
 - Click a packfile (`objects/pack/*.pack`) to see the header, every entry in file order
   (header bytes, stored type, size, ofs-delta / ref-delta base, compressed length, object id,
-  CRC check) and the checksum. The pack node can also be expanded in the tree: its children
-  are the objects stored in it (in file order), and clicking one opens that entry.
+  CRC check) and the checksum.
 - Click an object id in any of these views to open that object, loose or packed. A packed
   entry shows its header bits, delta base, zlib fields and decompressed data (delta
   copy/insert instructions for deltas); for deltas the object rebuilt by applying the delta
@@ -45,14 +44,43 @@ A VS Code extension that shows the contents of your workspace's `.git` directory
 - Click `HEAD`, a file under `refs/`, `packed-refs` or `FETCH_HEAD` to see where each ref
   leads (`HEAD -> refs/heads/main -> <commit>`, with the commit's subject), then every stored
   line split into its fields. Ref names and object ids are links.
-- Expand those ref nodes in the tree to walk the objects: ref → commit → tree / parents →
-  sub-trees → blobs (annotated tags → their target). Clicking any object opens its decoded view,
-  whether it is loose or packed.
+- The **.git** tree shows only real files and folders. Hierarchies read from inside files are in a
+  second view, **Git objects (inside files)**: "Refs → commits → trees → blobs" (every loose and
+  packed ref; expand to walk ref → commit → tree / parents → sub-trees → blobs, annotated tags →
+  their target) and "Objects inside packfiles" (each pack → the objects stored in it, in file
+  order). Clicking any object opens its decoded view, whether it is loose or packed.
+- Links are shown as links (`→ target`) and are not expanded: a click on a symbolic link,
+  `worktrees/<name>/gitdir` / `commondir` or `objects/info/alternates` goes to the place it points
+  to (revealed in the tree when it is inside the shown `.git`, otherwise opened / shown in the OS
+  file manager). Symbolic refs such as `HEAD` show `→ refs/heads/main`; Follow Link in the context
+  menu goes to that ref's file (or `packed-refs`).
 - Click a reflog (`logs/HEAD`, `logs/refs/...`) to see the entries newest first like
   `git reflog` (`main@{0}`, `main@{1}`, ...), then every line in file order split into old
   object, new object, name, email, time, timezone and message (created / moved / deleted and
   the action are noted). The view updates when git appends to the log. Right-click → Open Raw
   File for the text itself.
+- Click any of the small text files to see each line with its byte offset and what it means,
+  under a summary made by the viewer: `config` (and `config.worktree`, `sequencer/opts`: the
+  settings as `git config --list` shows them, with notes on well-known keys, then every section,
+  key, value and comment as stored, with unquoting and escapes explained and problems that would
+  make git refuse the file), `description`, `info/exclude`, `info/attributes`,
+  `info/sparse-checkout` (cone mode explained), hooks (which command runs each, and whether it is
+  active, a `.sample` or not executable), `COMMIT_EDITMSG` / `MERGE_MSG` / `SQUASH_MSG` / `TAG_EDITMSG`
+  (subject, body, trailers, comment and scissors lines), `MERGE_MODE`, the state of a rebase in
+  progress (`rebase-merge/`: todo list, done, onto, orig-head, author-script, ...;
+  `rebase-apply/`: patch mails, next/last, options), cherry-pick / revert (`sequencer/`), bisect
+  (`BISECT_LOG`, `BISECT_TERMS`, ...), `shallow`, linked worktrees (`worktrees/<name>/gitdir`,
+  `commondir`, `locked`), `objects/info/packs`, `objects/info/alternates`, `info/refs`, the split
+  commit-graph chain, and pack `.keep` / `.promisor` markers. Object ids (also abbreviated ones,
+  such as in a rebase todo list or a diff) are resolved and clickable.
+- Click a cruft pack's `.mtimes` to see the modification time of every object in it (with its
+  object id from the `.idx`), the header and both checksums.
+- `MERGE_HEAD`, `ORIG_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `REBASE_HEAD`, `AUTO_MERGE` open in
+  the ref view; an octopus `MERGE_HEAD` lists one commit per merged branch.
+- Submodules: `modules/<name>` is shown as a git dir of its own, so every view works inside it.
+- Every view starts with one line saying what the file is for (`# What this file is for: ...`).
+- Every text-file view (config and the other small files, refs, reflogs) ends with PART 3 RAW
+  TEXT: the file exactly as stored, without offsets or notes.
 - Short hints next to well-known entries (`refs/heads` → local branches, etc.).
 - Works with worktrees and submodules (`.git` file containing `gitdir: ...`).
 - Multi-root workspaces: one root node per repository.

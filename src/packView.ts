@@ -13,6 +13,7 @@ import { COMMIT_GRAPH_SCHEME, MIDX_SCHEME } from './graphView';
 import { ObjectViewProvider, OBJECT_SCHEME } from './objectView';
 import { REFLOG_SCHEME } from './reflogView';
 import { REF_SCHEME, RefViewProvider } from './refView';
+import { STATE_SCHEME } from './stateView';
 
 export const PACK_INDEX_SCHEME = 'dotgit-idx';
 export const PACK_SCHEME = 'dotgit-pack';
@@ -150,7 +151,7 @@ export class PackViewProvider implements vscode.TextDocumentContentProvider, vsc
 export class ObjectLinkProvider implements vscode.DocumentLinkProvider {
   static readonly schemes = [
     OBJECT_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PACK_ENTRY_SCHEME, COMMIT_GRAPH_SCHEME, MIDX_SCHEME, REFLOG_SCHEME,
-    REV_SCHEME, BITMAP_SCHEME, REF_SCHEME,
+    REV_SCHEME, BITMAP_SCHEME, REF_SCHEME, STATE_SCHEME,
   ];
 
   async provideDocumentLinks(doc: vscode.TextDocument, token: vscode.CancellationToken): Promise<vscode.DocumentLink[]> {

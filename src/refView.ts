@@ -34,7 +34,7 @@ export class RefViewProvider implements vscode.TextDocumentContentProvider, vsco
     try {
       const name = refNameFor(gitDir, filePath);
       const r = parseRefFile(await fs.promises.readFile(filePath), name);
-      const single = name !== 'packed-refs' && name !== 'FETCH_HEAD';
+      const single = name !== 'packed-refs' && name !== 'FETCH_HEAD' && r.lines.filter((l) => l.kind === 'oid').length <= 1;
       const chain = single ? await resolveRefChain(gitDir, name) : undefined;
       const oids = new Set<string>();
       for (const l of r.lines) {

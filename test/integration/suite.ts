@@ -2,12 +2,14 @@ import * as assert from 'assert';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import type { GitTreeProvider } from '../../src/gitTreeProvider';
+import type { ObjectsTreeProvider } from '../../src/objectsTreeProvider';
 
 export async function run(): Promise<void> {
   const ext = vscode.extensions.getExtension('yasstake.dot-git-explorer');
   assert.ok(ext, 'extension not found');
-  const api = (await ext.activate()) as { provider: GitTreeProvider };
+  const api = (await ext.activate()) as { provider: GitTreeProvider; objectsProvider: ObjectsTreeProvider };
   const provider = api.provider;
+  const objectsProvider = api.objectsProvider;
 
   const top = await provider.getChildren();
   const names = top.map((n) => provider.getTreeItem(n).resourceUri?.path.split('/').pop());
@@ -25,18 +27,22 @@ export async function run(): Promise<void> {
   const head = top.find((n) => n.relPath === 'HEAD')!;
   const item = provider.getTreeItem(head);
   assert.equal(item.command?.command, 'vscode.open');
-  assert.equal(item.collapsibleState, vscode.TreeItemCollapsibleState.Collapsed);
+  // Only real files and folders in this tree: HEAD is a file, not expandable; it shows where it points.
+  assert.equal(item.collapsibleState, vscode.TreeItemCollapsibleState.None);
+  assert.equal(item.description, '→ refs/heads/main');
   await vscode.commands.executeCommand(item.command!.command, ...(item.command!.arguments ?? []));
   const text = vscode.window.activeTextEditor?.document.getText() ?? '';
   assert.match(text, /ref: refs\/heads\/main/);
 
-  // Expanding HEAD walks to the commit, its tree and the blob a.txt.
-  const [commitNode] = await provider.getChildren(head);
+  // The Git objects view walks HEAD to the commit, its tree and the blob a.txt.
+  const [refsGroup, packsGroup] = await objectsProvider.getChildren();
+  const headRef = (await objectsProvider.getChildren(refsGroup)).find((n) => n.ref === 'HEAD')!;
+  const [commitNode] = await objectsProvider.getChildren(headRef);
   assert.equal(commitNode.objectNode?.type, 'commit');
-  const treeNode = (await provider.getChildren(commitNode)).find((n) => n.objectNode?.name === 'tree')!;
-  const blobNode = (await provider.getChildren(treeNode)).find((n) => n.objectNode?.name === 'a.txt')!;
+  const treeNode = (await objectsProvider.getChildren(commitNode)).find((n) => n.objectNode?.name === 'tree')!;
+  const blobNode = (await objectsProvider.getChildren(treeNode)).find((n) => n.objectNode?.name === 'a.txt')!;
   assert.equal(blobNode.objectNode?.type, 'blob');
-  const bi = provider.getTreeItem(blobNode);
+  const bi = objectsProvider.getTreeItem(blobNode);
   await vscode.commands.executeCommand(bi.command!.command, ...(bi.command!.arguments ?? []));
   assert.match(vscode.window.activeTextEditor?.document.getText() ?? '', /\| hello/);
 
@@ -79,12 +85,13 @@ export async function run(): Promise<void> {
       assert.match(vscode.window.activeTextEditor?.document.getText() ?? '', /## Chunk OOFF/);
     }
     if (node.relPath.endsWith('.pack')) {
-      // The pack node also expands to the objects stored in it; each opens its entry view.
-      assert.equal(it.collapsibleState, vscode.TreeItemCollapsibleState.Collapsed);
-      const children = await provider.getChildren(node);
+      // The pack is a plain file here; its objects are listed in the Git objects view.
+      assert.equal(it.collapsibleState, vscode.TreeItemCollapsibleState.None);
+      const [packNode] = await objectsProvider.getChildren(packsGroup);
+      const children = await objectsProvider.getChildren(packNode);
       const commitChild = children.find((c) => c.packEntry?.oid === commitOid)!;
       assert.ok(commitChild, 'commit not listed under the pack');
-      const ci = provider.getTreeItem(commitChild);
+      const ci = objectsProvider.getTreeItem(commitChild);
       await vscode.commands.executeCommand(ci.command!.command, ...(ci.command!.arguments ?? []));
       assert.match(vscode.window.activeTextEditor?.document.getText() ?? '', /PART 2  ENTRY LAYOUT/);
     }
@@ -108,5 +115,20 @@ export async function run(): Promise<void> {
   await vscode.commands.executeCommand(li.command!.command, ...(li.command!.arguments ?? []));
   const lt = vscode.window.activeTextEditor?.document.getText() ?? '';
   assert.match(lt, new RegExp(`HEAD@\\{0\\}\\s+${commitOid}`));
+
+  // config and hook samples open decoded.
+  const cfg = top.find((n) => n.relPath === 'config')!;
+  const ci = provider.getTreeItem(cfg);
+  assert.equal(ci.contextValue, 'gitEntry.file.text');
+  await vscode.commands.executeCommand(ci.command!.command, ...(ci.command!.arguments ?? []));
+  const ct = vscode.window.activeTextEditor?.document.getText() ?? '';
+  assert.match(ct, /core\.repositoryformatversion = 0/);
+  assert.match(ct, /^# What this file is for: Settings of this repository/);
+  assert.match(ct, /PART 2  FILE LAYOUT/);
+  const hooks = top.find((n) => n.relPath === 'hooks')!;
+  const sample = (await provider.getChildren(hooks)).find((n) => n.relPath.endsWith('pre-commit.sample'))!;
+  const hi = provider.getTreeItem(sample);
+  await vscode.commands.executeCommand(hi.command!.command, ...(hi.command!.arguments ?? []));
+  assert.match(vscode.window.activeTextEditor?.document.getText() ?? '', /Inactive: files ending in \.sample/);
   console.log('integration test passed');
 }

@@ -24,6 +24,11 @@
           "id": "dotGitExplorer",
           "name": ".git",
           "icon": "$(git-commit)"
+        },
+        {
+          "id": "dotGitObjects",
+          "name": "Git objects (inside files)",
+          "icon": "$(git-commit)"
         }
       ]
     },
@@ -54,13 +59,23 @@
         "command": "dotGitExplorer.openRaw",
         "title": "Open Raw File",
         "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.followLink",
+        "title": "Follow Link",
+        "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.openDecoded",
+        "title": "Open Decoded View",
+        "category": "Dot Git Explorer"
       }
     ],
     "menus": {
       "view/title": [
         {
           "command": "dotGitExplorer.refresh",
-          "when": "view == dotGitExplorer",
+          "when": "view == dotGitExplorer || view == dotGitObjects",
           "group": "navigation"
         }
       ],
@@ -75,7 +90,15 @@
         },
         {
           "command": "dotGitExplorer.openRaw",
-          "when": "view == dotGitExplorer && viewItem =~ /^gitEntry\\.file\\.(index|object|pack|packIndex|commitGraph|midx|reflog|rev|bitmap|ref)$/"
+          "when": "view == dotGitExplorer && viewItem =~ /^gitEntry\\.file\\.(index|object|pack|packIndex|commitGraph|midx|reflog|rev|bitmap|ref|text)(\\.link)?$/"
+        },
+        {
+          "command": "dotGitExplorer.followLink",
+          "when": "view == dotGitExplorer && viewItem =~ /link$/"
+        },
+        {
+          "command": "dotGitExplorer.openDecoded",
+          "when": "view == dotGitExplorer && viewItem == gitEntry.file.text.link"
         }
       ],
       "commandPalette": [
@@ -89,6 +112,14 @@
         },
         {
           "command": "dotGitExplorer.openRaw",
+          "when": "false"
+        },
+        {
+          "command": "dotGitExplorer.followLink",
+          "when": "false"
+        },
+        {
+          "command": "dotGitExplorer.openDecoded",
           "when": "false"
         }
       ]
