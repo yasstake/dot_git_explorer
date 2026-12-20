@@ -67,6 +67,12 @@ test('v2 index matches git ls-files --stage and --debug, with checksum', () => {
   const text = formatIndex(idx);
   assert.match(text, /signature {4}DIRC/);
   assert.match(text, /result {7}OK/);
+  assert.doesNotMatch(text, /^computed /m, 'a computed checksum equal to the stored one is not shown again');
+  const broken = Buffer.from(index());
+  broken[broken.length - 1] ^= 0xff;
+  const bad = formatIndex(parseIndex(broken));
+  assert.match(bad, /^computed {5}[0-9a-f]{40}/m);
+  assert.match(bad, /result {7}MISMATCH/);
   assert.match(text, /100755 \(regular file, executable\)/);
 });
 

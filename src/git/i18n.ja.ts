@@ -1249,4 +1249,5 @@ export const JA: Record<string, string> = {
   "(nothing stored: {0} has no content. The viewer did not open it, so nothing was sent to it.)": "（保存されているものはない: {0} には中身がない。ビューアは開いていないので、何も送っていない。）",
   "fsmonitor daemon working dir": "fsmonitor デーモンの作業ディレクトリ",
   "fsmonitor sync cookies (short-lived)": "fsmonitor 同期クッキー（すぐ消える）",
+  "result       OK  (the {0} of all preceding bytes, computed by this viewer, equals the stored value)": "結果         OK  （このビューアが計算した、手前の全バイトの {0} が保存値と一致）",
 };

@@ -553,13 +553,15 @@ export function formatIndex(idx: GitIndex): string {
 
   L.push(T`## 4. Checksum  ${at(idx.fileSize - idx.hashLength)}, ${idx.hashLength} bytes`);
   L.push(T`stored       ${idx.checksum}`);
-  L.push(T`computed     ${idx.computedChecksum}  (${idx.hashLength === 32 ? T`SHA-256` : T`SHA-1`} of all preceding bytes)`);
+  const algo = idx.hashLength === 32 ? T`SHA-256` : T`SHA-1`;
   if (idx.checksumOk) {
-    L.push(T`result       OK`);
-  } else if (/^0+$/.test(idx.checksum)) {
-    L.push(T`result       not stored (all zeros; index.skipHash is probably enabled)`);
+    // The value the viewer computed equals the stored one, so it is not shown a second time.
+    L.push(T`result       OK  (the ${algo} of all preceding bytes, computed by this viewer, equals the stored value)`);
   } else {
-    L.push(T`result       MISMATCH`);
+    L.push(T`computed     ${idx.computedChecksum}  (${algo} of all preceding bytes)`);
+    L.push(/^0+$/.test(idx.checksum)
+      ? T`result       not stored (all zeros; index.skipHash is probably enabled)`
+      : T`result       MISMATCH`);
   }
   L.push('');
   return L.join('\n');
