@@ -1,0 +1,390 @@
+# Dot Git Explorer user guide
+
+**English** | [日本語](usage.ja.md)
+
+Dot Git Explorer is a VS Code extension that shows every file in a repository's `.git` directory
+in human-readable form. It is made for learning git internals, and it **never writes to `.git`**:
+every view is a read-only virtual document, and stored contents are shown as they are, never altered.
+
+- [1. Installing](#1-installing)
+- [2. Where the views are](#2-where-the-views-are)
+- [3. The two views](#3-the-two-views)
+- [4. Reading a decoded view (PART 1 / PART 2 / PART 3)](#4-reading-a-decoded-view-part-1--part-2--part-3)
+- [5. Links and the context menu](#5-links-and-the-context-menu)
+- [6. Display language](#6-display-language)
+- [7. Hands-on: what each git command changes in .git](#7-hands-on-what-each-git-command-changes-in-git)
+- [8. Troubleshooting](#8-troubleshooting)
+
+## 1. Installing
+
+### From the Marketplace
+
+1. Open **Extensions** in the Activity Bar (`Ctrl+Shift+X`, or `Cmd+Shift+X` on macOS).
+2. Search for `Dot Git Explorer`.
+3. Pick **Dot Git Explorer** by **yasstake** and click **Install**.
+
+Or from the command line:
+
+```sh
+code --install-extension yasstake.dot-git-explorer
+```
+
+### From a .vsix file
+
+In the Extensions view, open the `…` menu at the top right → **Install from VSIX…** and pick the `.vsix` file.
+
+VS Code 1.85 or later is required. The extension itself does not need the git command, but the
+hands-on walkthrough (section 7) uses it.
+
+## 2. Where the views are
+
+1. Open a git repository folder (or a folder that contains one) with **File → Open Folder**.
+2. Open the **Explorer** in the Activity Bar (`Ctrl+Shift+E` / `Cmd+Shift+E`).
+3. Two sections are added at the bottom of the Explorer sidebar:
+   - **.git**
+   - **Git objects (inside files)**
+
+Click a section header to expand it. Collapsing the other sections (Folders, Outline, Timeline)
+gives it more room. You can drag a header to reorder the sections or move a view to another sidebar.
+
+If you can't see them, right-click any section header in the Explorer and make sure **.git** and
+**Git objects (inside files)** are checked (see also [section 8](#8-troubleshooting)).
+
+In a multi-root workspace there is one root node per repository. Worktrees (where `.git` is a
+file containing `gitdir: …`) and submodules work too.
+
+## 3. The two views
+
+### The .git view: real files and folders
+
+The `.git` directory as a tree, folders first.
+
+- Well-known entries have a short hint next to them (for example `refs/heads` → local branches).
+- Binary files such as `index`, loose objects and packfiles have a binary icon.
+- **Click a file to open its decoded view** (section 4).
+- The tree refreshes by itself when files are created or deleted under `.git`. The **Refresh**
+  button (↻) on the view title refreshes it by hand.
+- Symbolic refs such as `HEAD` show where they point, like `→ refs/heads/main`.
+
+### The Git objects (inside files) view: hierarchies read from inside files
+
+The `.git` view shows only real files. Hierarchies built from the *contents* of files are kept in this second view.
+
+- **Refs → commits → trees → blobs**: every ref, loose or packed. Expand to walk
+  ref → commit → tree / parents → sub-trees → blobs; annotated tags lead to their target.
+- **Objects inside packfiles**: each packfile → the objects stored in it, in file order.
+
+Click any object to open its decoded view. Loose and packed objects open the same way.
+
+## 4. Reading a decoded view (PART 1 / PART 2 / PART 3)
+
+A decoded view opens as a read-only text tab in the editor. Every view has the same shape.
+
+The first line is `# What this file is for: …`, one sentence on why the file exists.
+
+Next comes a comment describing the view's parts, then the parts themselves:
+
+| Part | What it shows | Stored in the file? |
+| --- | --- | --- |
+| **PART 1 SUMMARY** | A summary made by the viewer: counts, one row per object, where a ref leads, the settings as `git config --list` shows them, and so on | No. It rearranges PART 2 for a quick look |
+| **PART 2 FILE LAYOUT** | Every byte region of the file, **in file order**, split into fields, with byte offsets (`@0x…`) | Yes. This is the file itself |
+| **PART 3 RAW TEXT** | For text files (config, refs, reflogs, ...), the file **exactly as stored**, without offsets or notes | Yes, verbatim |
+
+For some file types PART 3 is something else:
+
+- A delta object inside a packfile: **PART 3 RESOLVED**, the object rebuilt by applying the delta chain.
+- A reachability bitmap: **PART 3 REACHABLE**, the objects reachable from each commit, with the bitmaps decoded.
+
+These are **computed** by the viewer, so they are marked as NOT stored in the file.
+
+Conventions:
+
+- `@0x0000001c` is a byte offset in the file on disk.
+- `@d0x000007` is an offset in the zlib-decompressed content (loose objects and pack entries).
+- Text in `(parentheses)` is the viewer's interpretation; everything else is the stored value.
+- Checksums and hashes show the stored and the computed value side by side, with `OK` or not.
+
+For example, write a file containing the single line `hello`, run `git add`, and open the blob it creates (excerpt):
+
+```text
+# Git loose object — decoded view
+# This view has two parts:
+#   PART 1  SUMMARY      a short table made by this viewer (not stored in the file this way)
+#   PART 2  FILE LAYOUT  every byte region of the file, in file order, with all fields
+
+PART 1  SUMMARY  (made by this viewer)
+object       ce013625030ba8dba906f756967f9e9ca394464a
+type         blob
+size         6 bytes (decompressed body)
+on disk      21 bytes (zlib, FLEVEL 0 = fastest)
+object id    OK — hash of the decompressed content
+
+PART 2  FILE LAYOUT  (everything stored in the file, in byte order)
+## 1. zlib stream (on disk)  @0x00000000, 21 bytes
+### 1.1 zlib header  @0x00000000, 2 bytes
+### 1.2 deflate data  @0x00000002, 15 bytes
+### 1.3 adler-32 checksum  @0x00000011, 4 bytes
+## 2. Decompressed content  @d0x000000, 13 bytes
+### 2.1 object header  @d0x000000, 7 bytes  "<type> <size>\0"
+### 2.2 body (blob)  @d0x000007, 6 bytes
+  @d0x000007 | hello
+```
+
+You can read straight off the view that a loose object is `blob 6\0hello\n` compressed with zlib,
+and that its SHA-1 is the file name (`objects/ce/0136…`).
+
+### Main files and what their views show
+
+| File | What the decoded view shows |
+| --- | --- |
+| `objects/xx/yyyy…` (loose objects) | zlib header, the `<type> <size>\0` header, commit / tag header lines and message, tree entries (mode, name, object id), blob content |
+| `index` | Header, every entry with all fields (ctime/mtime, dev/ino, mode, uid/gid, size, object, flags, path), extensions (TREE, REUC, ...), checksum. Versions 2–4 |
+| `HEAD`, `refs/…`, `packed-refs`, `FETCH_HEAD` | Where each ref leads (`HEAD -> refs/heads/main -> <commit>` with the commit's subject), every line split into fields |
+| `ORIG_HEAD`, `MERGE_HEAD`, ... | The ref view (an octopus `MERGE_HEAD` lists one commit per merged branch) |
+| `logs/HEAD`, `logs/refs/…` (reflogs) | Newest first like `git reflog` (`main@{0}`, ...), then every line split into old object, new object, name, email, time, timezone and message. Updates when git appends |
+| `objects/pack/*.pack` / `*.idx` / `*.rev` / `*.bitmap` / `*.mtimes` | Header, every entry and table, checksums |
+| `objects/info/commit-graph`, `multi-pack-index` | One row per commit (or object), the chunk table and every chunk |
+| `config`, `description`, `info/exclude`, hooks, `COMMIT_EDITMSG` and other small text files | Each line with its offset and meaning. For config, the `git config --list` style list and notes on well-known keys |
+| Rebase / cherry-pick / revert / bisect in progress | What the todo list, onto, orig-head, author-script and the rest mean |
+
+See [All features in the README](../README.md#all-features) for the complete list.
+
+## 5. Links and the context menu
+
+### Links inside decoded views
+
+**Object ids and ref names in a decoded view are links.** `Ctrl`+click (`Cmd`+click on macOS)
+opens that object's or ref's decoded view, whether the object is loose or packed. Abbreviated ids,
+such as those in a rebase todo list, are resolved and linked too.
+
+So you can go `HEAD` → `refs/heads/main` → commit → tree → blob with clicks alone.
+
+### Context menu in the .git view
+
+| Menu item | What it does |
+| --- | --- |
+| **Open Raw File** | Opens the file as it is, without decoding. Binary files open in VS Code's binary view (or the Hex Editor extension). Use it to see the stored bytes |
+| **Follow Link** | For entries that are links (symbolic links, symbolic refs such as `HEAD`, `worktrees/<name>/gitdir`, `commondir`, `objects/info/alternates`): goes to the target. Inside the shown `.git` it is selected in the tree and opened; outside, it opens in the editor or the OS file manager |
+| **Open Decoded View** | Clicking a file that stores a path (`gitdir`, `commondir`, `alternates`, ...) goes to where it points. Use this item to see the file itself instead |
+| **Reveal in File Explorer** | Shows the entry in the OS file manager |
+| **Copy Path** | Copies the absolute path to the clipboard |
+
+Links are shown as `→ target` and are not expanded (with a warning icon when the target is missing).
+
+## 6. Display language
+
+The decoded views and tree descriptions can be shown in **English or 日本語 (Japanese)**.
+
+- Click the **globe button** (Select Display Language) on the title of the **.git** or
+  **Git objects** view and pick `English`, `日本語` or `Auto`.
+- Or change `dotGitExplorer.language` in Settings (`Ctrl+,` / `Cmd+,`).
+
+| Value | Meaning |
+| --- | --- |
+| `auto` (default) | Follow VS Code's display language |
+| `en` | English |
+| `ja` | Japanese |
+
+Open decoded views switch right away. Only the viewer's own words are translated;
+**stored file contents are never translated**. Command and view names follow VS Code's display language.
+
+## 7. Hands-on: what each git command changes in .git
+
+Create an empty repository, run one command at a time and look at the `.git` view after each.
+The integrated terminal (`` Ctrl+` ``) lets you see the terminal and the tree side by side.
+
+The results below were checked with git 2.43. Object ids are computed from content, author and
+time, so apart from the blob, your ids will differ. Details (such as whether a `.rev` file is
+written) can vary between git versions.
+
+### Setup
+
+```sh
+mkdir demo && cd demo
+code .
+```
+
+Run the rest in VS Code's integrated terminal.
+
+### Step 1: `git init`
+
+```sh
+git init -b main
+```
+
+The repository appears in the `.git` view with these files:
+
+| File | What to look at |
+| --- | --- |
+| `HEAD` | `ref: refs/heads/main`. The tree shows `→ refs/heads/main  (no commit yet)`: the branch does not exist yet |
+| `config` | The `[core]` section; PART 1 explains `core.bare = false` and the rest |
+| `description` | A description used by GitWeb |
+| `hooks/*.sample` | Sample hooks, shown as inactive because they end in `.sample` |
+| `info/exclude` | Ignore patterns for this repository only |
+| `objects/`, `refs/heads/`, `refs/tags/` | Empty folders |
+
+### Step 2: `git add`
+
+```sh
+echo hello > hello.txt
+git add hello.txt
+```
+
+| Change | File | What to look at |
+| --- | --- | --- |
+| added | `objects/ce/013625030ba8dba906f756967f9e9ca394464a` | The blob of `hello.txt`. **`git add` already creates the object.** This id is the same for everyone |
+| added | `index` | The staging area: the entry `hello.txt` with the blob id above, file size, mtime and so on |
+
+Just writing the file (the `echo`) changes nothing in `.git`.
+
+### Step 3: `git commit`
+
+```sh
+git commit -m "first commit"
+```
+
+| Change | File | What to look at |
+| --- | --- | --- |
+| added | `objects/xx/…` (tree) | A tree with one entry: `100644 hello.txt <blob id>` |
+| added | `objects/xx/…` (commit) | `tree <id>`, `author`, `committer`, a blank line and the message. No `parent` line, since it is the first commit |
+| added | `refs/heads/main` | One line holding the commit id. **That is all a branch is** |
+| added | `logs/HEAD`, `logs/refs/heads/main` | Reflogs: old id `0000…` (created), new id the commit, message `commit (initial): first commit` |
+| added | `COMMIT_EDITMSG` | The last commit message used |
+| changed | `index` | Same entry, but rewritten (for example with the TREE cache extension) |
+
+`HEAD` now shows `→ refs/heads/main`. Open `HEAD` to see `HEAD -> refs/heads/main -> <commit>  first commit`,
+then click the commit id to walk commit → tree → blob. Expanding "Refs → commits → trees → blobs" in the
+**Git objects** view follows the same path.
+
+### Step 4: `git branch`
+
+```sh
+git branch feature
+```
+
+| Change | File | What to look at |
+| --- | --- | --- |
+| added | `refs/heads/feature` | The same commit id as `main` |
+| added | `logs/refs/heads/feature` | `branch: Created from main` |
+
+**No objects are added.** Creating a branch is writing one 41-byte file.
+
+### Step 5: switch branches and commit
+
+```sh
+git switch feature
+```
+
+| Change | File | What to look at |
+| --- | --- | --- |
+| changed | `HEAD` | Now `ref: refs/heads/feature`; the tree shows `→ refs/heads/feature` |
+| changed | `logs/HEAD` | `checkout: moving from main to feature` |
+
+```sh
+echo feat > feature.txt
+git add feature.txt
+git commit -m "add feature"
+```
+
+| Change | File | What to look at |
+| --- | --- | --- |
+| added | 3 objects | The blob of `feature.txt`, a tree with two entries, a commit with a `parent` line. The blob of `hello.txt` is **reused**, not written again |
+| changed | `refs/heads/feature` | The new commit id. `main` does not move |
+| changed | `logs/HEAD`, `logs/refs/heads/feature`, `index`, `COMMIT_EDITMSG` | |
+
+### Step 6: back to main, another commit
+
+To get a real merge commit, change something on `main` too.
+
+```sh
+git switch main
+echo more >> hello.txt
+git commit -am "update hello"
+```
+
+| Change | File | What to look at |
+| --- | --- | --- |
+| changed | `HEAD` | Back to `ref: refs/heads/main` |
+| added | 3 objects | The new blob of `hello.txt`, a tree, a commit |
+| changed | `refs/heads/main`, `logs/HEAD`, `logs/refs/heads/main`, `index`, `COMMIT_EDITMSG` | |
+
+Note that `feature.txt` disappeared from the working tree on `switch`, but its blob is still in `objects/`.
+
+### Step 7: `git merge`
+
+```sh
+git merge --no-edit feature
+```
+
+| Change | File | What to look at |
+| --- | --- | --- |
+| added | 2 objects | The merged tree and a commit with **two `parent` lines**. A merge commit is just a commit with two parents |
+| added | `ORIG_HEAD` | `main`'s id before the merge. This is what `git reset --hard ORIG_HEAD` goes back to |
+| changed | `refs/heads/main` | The merge commit's id |
+| changed | `logs/HEAD`, `logs/refs/heads/main` | `merge feature: Merge made by the 'ort' strategy.` |
+| changed | `index` | |
+
+Open `logs/refs/heads/main` to see `main@{0}` … `main@{3}`: how the branch has moved.
+
+If the merge stops with a conflict, `MERGE_HEAD`, `MERGE_MSG`, `MERGE_MODE` (and `AUTO_MERGE`) appear
+in `.git` until it is resolved. Each opens in a decoded view.
+
+### Step 8: `git gc`
+
+```sh
+git gc
+```
+
+There are 11 loose objects by now. `gc` repacks them.
+
+| Change | File | What to look at |
+| --- | --- | --- |
+| deleted | 11 × `objects/xx/…` | All loose objects are gone |
+| added | `objects/pack/pack-<hash>.pack` | One packfile holding all 11 objects: each entry's header, type, size and compressed data. Similar objects are stored as **deltas** against another object; even in this small example some older commits become `ofs-delta` entries. Open one to see the copy / insert instructions, and the rebuilt commit in PART 3 RESOLVED |
+| added | `objects/pack/pack-<hash>.idx` | Index from object id to offset in the pack (fanout table, ids, CRC-32s, offsets) |
+| added | `objects/pack/pack-<hash>.rev` | Reverse index from pack order to `.idx` order (depends on git version) |
+| added | `objects/info/commit-graph` | Parents, tree and generation numbers of commits, for fast lookups |
+| added | `objects/info/packs` | The list of packfiles |
+| added | `packed-refs` | All refs in one text file |
+| deleted | `refs/heads/main`, `refs/heads/feature` | Moved into `packed-refs` |
+| added | `info/refs` | A ref list for the dumb HTTP protocol |
+
+Things to notice:
+
+- The branch files are gone, yet `HEAD` still points at `refs/heads/main`, which now lives in
+  `packed-refs`. Check it in `HEAD`'s decoded view, or with **Follow Link**.
+- In the **Git objects** view, expand "Objects inside packfiles" to see the 11 objects in the pack;
+  click any to see its content as before. "Refs → commits → trees → blobs" walks exactly as it did
+  before `gc`. The storage changed; the data git sees did not.
+
+### More to try
+
+- `git tag -a v1 -m "version 1"`: an annotated tag object and `refs/tags/v1`.
+- `git rebase -i HEAD~2`: stop partway and `rebase-merge/` appears with the todo list and other state files.
+- `git stash`: `refs/stash`, `logs/refs/stash` and the stash commits.
+- `git commit --amend`: the old commit stays as an object, still referenced from the reflog.
+- `git config user.name …`: watch `config` and its PART 1 list change.
+
+## 8. Troubleshooting
+
+**I can't find the .git view**
+Right-click any section header in the Explorer (Folders, Outline, ...) and check **.git**.
+Running `View: Reset View Locations` from the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`)
+puts all views back where they started.
+
+**It says "No .git directory was found in the open workspace folders."**
+Make sure you opened the repository's folder, not a single file. Right after `git init`, press
+**Refresh** on the view title if the repository doesn't show up.
+
+**A file changed but the view looks old**
+The tree follows file creation and deletion by itself. Decoded views of `index`, refs, reflogs,
+config and other text files update while open when the file is rewritten. Objects never change, so
+they need no update. If something still looks stale, close and reopen the tab or press **Refresh**.
+
+**I want the raw bytes of a binary file**
+Right-click → **Open Raw File**. Microsoft's Hex Editor extension is handy for a hex view.
+
+**Can the extension damage .git?**
+No. It never writes to `.git`. Every view is a virtual document and cannot be saved.
+
+Report bugs or ideas at [GitHub Issues](https://github.com/yasstake/dot_git_explorer/issues).
