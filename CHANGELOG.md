@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.0.3
 
 - Works right after installing: on its first run the extension opens the `.git` view, or explains
   how to open a repository. Repositories are found in sub-folders of the open folder (two levels),
@@ -8,10 +8,11 @@
   `.git` folder or a bare repository. With no folder open, the repository of the active file is
   shown. **Choose a Repository Folder…** on the view title adds any other repository. A repository
   created by `git init` / `git clone` in the open folder appears without pressing Refresh.
-
 - fsmonitor (`core.fsmonitor = true`): the `FSMN` index extension is decoded (token or time stamp,
   EWAH bitmap, and the entries git must still check). `fsmonitor--daemon.ipc` opens a view that
   explains the socket without opening it, and `fsmonitor--daemon/cookies/*` are explained.
+- Distributed from GitHub Releases (`.vsix`) while the Marketplace listing is unavailable.
+- User guide (`docs/usage.md`, `docs/usage.ja.md`) with a hands-on walkthrough and the snapshot button.
 
 ## 0.0.2
 
