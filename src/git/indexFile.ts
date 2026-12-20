@@ -6,6 +6,7 @@
 
 import { T, tr } from './i18n';
 import { createHash } from 'crypto';
+import { Ewah, ewahLines, parseEwah, setBits } from './ewah';
 
 export interface IndexEntry {
   /** Byte offset of the entry from the start of the file. */
@@ -71,8 +72,64 @@ export interface IndexExtension {
   /** EOIE: offset of the end of entries. */
   endOfIndexOffset?: number;
   endOfIndexHash?: string;
+  /** FSMN: what the file system monitor last told git. */
+  fsmonitor?: FsmonitorExtension;
   /** Set when a known extension could not be decoded; the raw data is still shown. */
   decodeError?: string;
+}
+
+/**
+ * FSMN extension (core.fsmonitor): <version: 4> then, for version 1, <timestamp in ns: 8>, for version 2,
+ * <token: NUL-terminated string>; then <bitmap size: 4> <EWAH bitmap>. Bit i set = entry i was not
+ * reported unchanged, so git must check that file itself. Reference: fsmonitor.c, index-format.
+ */
+export interface FsmonitorExtension {
+  version: number;
+  /** Offsets in the index file. */
+  versionOffset: number;
+  tokenOffset: number;
+  /** Version 1: nanoseconds since 1970 when the monitor was last asked. */
+  timestampNs?: bigint;
+  /** Version 2: the token to hand back to the monitor next time. */
+  token?: string;
+  bitmapSizeOffset: number;
+  bitmapSize: number;
+  bitmap: Ewah;
+  /** Entry numbers whose bit is set. */
+  dirty: number[];
+}
+
+function parseFsmonitorExtension(buf: Buffer, start: number, end: number): FsmonitorExtension {
+  let pos = start;
+  const need = (n: number, what: string) => {
+    if (pos + n > end) throw new Error(`FSMN: truncated ${what}`);
+  };
+  need(4, 'version');
+  const version = buf.readUInt32BE(pos);
+  const versionOffset = pos;
+  pos += 4;
+  const tokenOffset = pos;
+  const ext: Partial<FsmonitorExtension> = { version, versionOffset, tokenOffset };
+  if (version === 1) {
+    need(8, 'timestamp');
+    ext.timestampNs = buf.readBigUInt64BE(pos);
+    pos += 8;
+  } else if (version === 2) {
+    const nul = buf.indexOf(0, pos);
+    if (nul < 0 || nul >= end) throw new Error('FSMN: unterminated token');
+    ext.token = buf.toString('utf8', pos, nul);
+    pos = nul + 1;
+  } else {
+    throw new Error(`FSMN: unknown version ${version}`);
+  }
+  need(4, 'bitmap size');
+  ext.bitmapSizeOffset = pos;
+  ext.bitmapSize = buf.readUInt32BE(pos);
+  pos += 4;
+  need(ext.bitmapSize, 'bitmap');
+  ext.bitmap = parseEwah(buf.subarray(0, pos + ext.bitmapSize), pos);
+  ext.dirty = setBits(ext.bitmap.bits);
+  return ext as FsmonitorExtension;
 }
 
 export interface GitIndex {
@@ -218,6 +275,8 @@ export function parseIndex(buf: Buffer, hashLength = 20): GitIndex {
         ext.tree = parseTreeExtension(data, hashLength);
       } else if (sig === 'REUC') {
         ext.resolveUndo = parseResolveUndo(data, hashLength);
+      } else if (sig === 'FSMN') {
+        ext.fsmonitor = parseFsmonitorExtension(buf, pos - size, pos);
       } else if (sig === 'EOIE' && data.length >= 4) {
         ext.endOfIndexOffset = data.readUInt32BE(0);
         ext.endOfIndexHash = data.toString('hex', 4);
@@ -354,6 +413,41 @@ function hexdumpLines(buf: Buffer, baseOffset: number, max = 4096): string[] {
   return out;
 }
 
+function fsmonitorLines(f: FsmonitorExtension, idx: GitIndex, at: (off: number) => string): string[] {
+  const L: string[] = [];
+  L.push(T`# Written when core.fsmonitor is set: a file system monitor (git's built-in fsmonitor--daemon,`);
+  L.push(T`# Watchman, or a hook) tells git which files changed, so git status need not check every file.`);
+  L.push(T`version      ${f.version}  ${at(f.versionOffset)}  (${f.version === 1 ? T`1 = time stamp` : T`2 = opaque token`})`);
+  if (f.timestampNs !== undefined) {
+    const ms = Number(f.timestampNs / 1000000n);
+    L.push(T`timestamp    ${f.timestampNs}  ${at(f.tokenOffset)}  (nanoseconds; ${new Date(ms).toISOString()})`);
+  } else {
+    const m = /^builtin:([^:]*):(\d+)$/.exec(f.token ?? '');
+    const what = m
+      ? T`built-in fsmonitor--daemon: token id ${m[1]}, sequence number ${m[2]}`
+      : T`token of a hook or Watchman; its meaning is up to the monitor`;
+    L.push(T`token        "${f.token}"  ${at(f.tokenOffset)}, ${Buffer.byteLength(f.token ?? '') + 1} bytes with the NUL  (${what})`);
+  }
+  L.push(T`# Next time git hands this token back to the monitor and asks: "what changed since then?"`);
+  L.push(T`bitmap size  ${f.bitmapSize}  ${at(f.bitmapSizeOffset)}`);
+  L.push(T`bitmap       ${at(f.bitmap.offset)}, ${f.bitmap.length} bytes (EWAH; bit n = entry [n])`);
+  L.push(...ewahLines(f.bitmap, '  ', 64));
+  for (const w of f.bitmap.warnings) {
+    L.push(T`  WARNING: ${w}`);
+  }
+  L.push(T`# bit set   = git must check the file itself (the monitor did not vouch for it)`);
+  L.push(T`# bit clear = the monitor reported no change, so git trusts the entry without stat()`);
+  L.push(T`# (shown as lowercase "h" by \`git ls-files -f\`)`);
+  L.push(T`(entries to check: ${f.dirty.length} of ${idx.entryCount} — interpretation, not stored)`);
+  for (const n of f.dirty.slice(0, 2000)) {
+    L.push(`  [${n}] ${idx.entries[n]?.path ?? T`(no such entry)`}`);
+  }
+  if (f.dirty.length > 2000) {
+    L.push(T`  ... (${f.dirty.length - 2000} more)`);
+  }
+  return L;
+}
+
 /** Render a parsed index as text. Every field stored in the file is shown. */
 export function formatIndex(idx: GitIndex): string {
   const L: string[] = [];
@@ -445,6 +539,8 @@ export function formatIndex(idx: GitIndex): string {
         L.push(T`path ${r.path}`);
         r.modes.forEach((m, s) => L.push(T`  stage ${s + 1}  mode ${m.padStart(6)}  ${r.oids[s] ?? '-'}`));
       }
+    } else if (x.fsmonitor) {
+      L.push(...fsmonitorLines(x.fsmonitor, idx, at));
     } else if (x.endOfIndexOffset !== undefined) {
       L.push(T`end of entries offset  ${x.endOfIndexOffset} (${hex(x.endOfIndexOffset, 8)})`);
       L.push(T`extensions hash        ${x.endOfIndexHash}`);

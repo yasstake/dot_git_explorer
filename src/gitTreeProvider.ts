@@ -18,7 +18,7 @@ const STATE_ICONS: Partial<Record<StateKind, string>> = {
   config: 'settings-gear', description: 'note', exclude: 'eye-closed', attributes: 'symbol-property', sparse: 'filter',
   hook: 'zap', message: 'comment', todo: 'checklist', bisectLog: 'search', shallow: 'fold', alternates: 'link',
   keep: 'lock', promisor: 'cloud-download', patch: 'diff', mbox: 'mail', pathLink: 'link', infoPacks: 'package',
-  infoRefs: 'references', graphChain: 'layers', authorScript: 'person',
+  infoRefs: 'references', graphChain: 'layers', authorScript: 'person', socket: 'plug', cookie: 'pulse',
 };
 /**
  * A node in the tree: a repository root (one per workspace folder), or a real file or folder
