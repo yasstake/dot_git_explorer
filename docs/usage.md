@@ -17,21 +17,21 @@ every view is a read-only virtual document, and stored contents are shown as the
 
 ## 1. Installing
 
-### From the Marketplace
+The extension is not on the Visual Studio Marketplace at the moment. Install it from the `.vsix`
+file attached to each GitHub release.
 
-1. Open **Extensions** in the Activity Bar (`Ctrl+Shift+X`, or `Cmd+Shift+X` on macOS).
-2. Search for `Dot Git Explorer`.
-3. Pick **Dot Git Explorer** by **yasstake** and click **Install**.
+1. Open the [latest release](https://github.com/yasstake/dot_git_explorer/releases/latest) and download `dot-git-explorer-<version>.vsix` under **Assets**.
+2. In VS Code, open **Extensions** in the Activity Bar (`Ctrl+Shift+X`, or `Cmd+Shift+X` on macOS).
+3. Open the `…` menu at the top right of the Extensions view → **Install from VSIX…** and pick the file.
 
 Or from the command line:
 
 ```sh
-code --install-extension yasstake.dot-git-explorer
+code --install-extension dot-git-explorer-<version>.vsix
 ```
 
-### From a .vsix file
-
-In the Extensions view, open the `…` menu at the top right → **Install from VSIX…** and pick the `.vsix` file.
+To update, download the newer `.vsix` and install it the same way. VS Code does not update
+extensions installed from a `.vsix` by itself.
 
 VS Code 1.85 or later is required. The extension itself does not need the git command, but the
 hands-on walkthrough (section 7) uses it.

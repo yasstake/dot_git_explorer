@@ -24,5 +24,11 @@ jobs:
           git config --global init.defaultBranch main
       - run: npm ci
       - run: npm test
-      - name: Check that the extension packages
-        run: npx --yes @vscode/vsce package --out dot-git-explorer.vsix
+      - name: Package the extension
+        run: npx --yes @vscode/vsce package --out dot-git-explorer-${{ github.sha }}.vsix
+      - name: Keep the .vsix as a download of this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: dot-git-explorer-vsix
+          path: dot-git-explorer-*.vsix
+          retention-days: 30

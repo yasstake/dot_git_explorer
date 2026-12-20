@@ -39,6 +39,13 @@ understanding what each command really does.
   whether the objects are loose or packed.
 - **English / 日本語** display, switchable from the globe button on the view title.
 
+## Install
+
+The extension is not on the Visual Studio Marketplace at the moment. Download
+`dot-git-explorer-<version>.vsix` from the [latest release](https://github.com/yasstake/dot_git_explorer/releases/latest), then in VS Code open the
+Extensions view → `…` menu → **Install from VSIX…** (or run
+`code --install-extension dot-git-explorer-<version>.vsix`). Requires VS Code 1.85 or later.
+
 ## Usage
 
 1. Open a folder that is a git repository (or contains one).
@@ -184,6 +191,13 @@ git のコマンドは、結局のところ `.git` の中のファイルを読�
 - **オブジェクト ID と ref 名はクリックできるリンク**：ルーズでもパック済みでも、ref から
   コミット、ツリー、blob へとたどれます。
 - **日本語 / English** 表示。ビュータイトルの地球儀ボタンで切り替えられます。
+
+### インストール
+
+現在、Visual Studio Marketplace には掲載されていません。[最新のリリース](https://github.com/yasstake/dot_git_explorer/releases/latest)から
+`dot-git-explorer-<バージョン>.vsix` をダウンロードし、VS Code の拡張機能ビュー →
+`…` メニュー →「VSIX からのインストール…」で選んでください（コマンドラインなら
+`code --install-extension dot-git-explorer-<バージョン>.vsix`）。VS Code 1.85 以降に対応しています。
 
 ### 使い方
 
