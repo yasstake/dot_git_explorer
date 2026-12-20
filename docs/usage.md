@@ -38,6 +38,35 @@ hands-on walkthrough (section 7) uses it.
 
 ## 2. Where the views are
 
+### Right after installing
+
+The extension needs an **open folder** in VS Code to read a `.git` (with only a file open, it shows
+the repository that file is in).
+
+1. In VS Code, open your git repository with **File → Open Folder…** (macOS: **File → Open…**),
+   or run `code .` in the repository from a terminal.
+2. On its first run the extension opens the **.git** view in the Explorer and tells you which
+   repositories it found. With no folder open, it shows a message with **Open Folder…** and
+   **Choose a Repository Folder…** buttons.
+3. If nothing shows, run **Dot Git Explorer: Show the .git View** from the Command Palette
+   (`Ctrl+Shift+P` / `Cmd+Shift+P`). If that doesn't help, run **Developer: Reload Window** and try again.
+
+Repositories are found automatically:
+
+| Folder you opened | What is shown |
+| --- | --- |
+| A repository (has `.git`) | its `.git` |
+| The `.git` folder itself, or a bare repository | that folder |
+| A folder holding several repositories | every repository up to two levels down (skipping `node_modules` and folders starting with `.`) |
+| A sub-folder of a repository (`src`, ...) | the repository above it |
+
+A repository elsewhere can be added with the folder button on the **.git** view title
+(**Choose a Repository Folder…**). It is remembered for this workspace and removed with
+**Dot Git Explorer: Stop Showing a Chosen Repository Folder**. A repository created with
+`git init` or `git clone` in the open folder appears by itself.
+
+### Finding the views
+
 1. Open a git repository folder (or a folder that contains one) with **File → Open Folder**.
 2. Open the **Explorer** in the Activity Bar (`Ctrl+Shift+E` / `Cmd+Shift+E`).
 3. Two sections are added at the bottom of the Explorer sidebar:
@@ -394,9 +423,14 @@ Right-click any section header in the Explorer (Folders, Outline, ...) and check
 Running `View: Reset View Locations` from the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`)
 puts all views back where they started.
 
-**It says "No .git directory was found in the open workspace folders."**
-Make sure you opened the repository's folder, not a single file. Right after `git init`, press
-**Refresh** on the view title if the repository doesn't show up.
+**I installed it but nothing shows**
+Follow [Right after installing](#right-after-installing) in section 2: check that a folder is open
+and the **.git** section in the Explorer is expanded, then try **Developer: Reload Window**.
+
+**It says "No git repository was found ..."**
+There is no repository in the open folders, two levels below them, or above them. Use
+**Choose a Repository Folder…** in the view to pick the repository (or its `.git`) folder. Press
+**Refresh** on the view title if it doesn't show up right away.
 
 **A file changed but the view looks old**
 The tree follows file creation and deletion by itself. Decoded views of `index`, refs, reflogs,

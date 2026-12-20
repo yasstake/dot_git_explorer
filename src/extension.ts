@@ -12,6 +12,8 @@ import { STATE_SCHEME, StateViewProvider } from './stateView';
 import { refreshAllViews, withPurpose } from './purposeWrap';
 import { Locale, setLocale } from './git/i18n';
 import { SnapshotTracker } from './snapshotTracker';
+import { Repositories } from './repositories';
+import { T } from './git/i18n';
 import {
   BITMAP_SCHEME, ObjectLinkProvider, PACK_ENTRY_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PackViewProvider, REV_SCHEME,
 } from './packView';
@@ -32,8 +34,9 @@ function registerView(scheme: string, provider: vscode.TextDocumentContentProvid
 
 export function activate(context: vscode.ExtensionContext): { provider: GitTreeProvider; objectsProvider: ObjectsTreeProvider; tracker: SnapshotTracker } {
   applyLocale();
-  const provider = new GitTreeProvider();
-  const objectsProvider = new ObjectsTreeProvider();
+  const repos = new Repositories(context.workspaceState);
+  const provider = new GitTreeProvider(repos);
+  const objectsProvider = new ObjectsTreeProvider(repos);
   const objectsView = vscode.window.createTreeView('dotGitObjects', { treeDataProvider: objectsProvider, showCollapseAll: true });
   const objectView = new ObjectViewProvider();
   const packView = new PackViewProvider();
@@ -79,12 +82,56 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
   };
   void rebuildWatchers();
 
+  /** Let the user pick a repository folder (or a .git folder) to show, when none was found automatically. */
+  const addRepository = async (): Promise<void> => {
+    const picked = await vscode.window.showOpenDialog({
+      canSelectFolders: true, canSelectFiles: false, canSelectMany: false,
+      openLabel: T`Show this repository`,
+      title: T`Choose a git repository folder (or its .git folder)`,
+    });
+    if (!picked?.[0]) {
+      return;
+    }
+    const count = await repos.add(picked[0].fsPath);
+    if (count === 0) {
+      void vscode.window.showWarningMessage(T`Dot Git Explorer: no .git directory was found in or above ${picked[0].fsPath}.`);
+    } else {
+      await vscode.commands.executeCommand('dotGitExplorer.focus');
+    }
+  };
+
   const indexView = new IndexViewProvider();
   const reflogView = new ReflogViewProvider();
   const refView = new RefViewProvider();
   const stateView = new StateViewProvider();
 
   context.subscriptions.push(
+    repos,
+    repos.onDidChange(() => {
+      provider.refresh();
+      objectsProvider.refresh();
+      void rebuildWatchers();
+    }),
+    // A repository created (git init / clone) or removed in the workspace appears without pressing Refresh.
+    (() => {
+      const w = vscode.workspace.createFileSystemWatcher('{.git,*/.git,*/*/.git}');
+      w.onDidCreate(() => repos.refresh());
+      w.onDidDelete(() => repos.refresh());
+      return w;
+    })(),
+    vscode.commands.registerCommand('dotGitExplorer.addRepository', addRepository),
+    vscode.commands.registerCommand('dotGitExplorer.removeRepository', async () => {
+      const added = repos.added();
+      if (added.length === 0) {
+        void vscode.window.showInformationMessage(T`Dot Git Explorer: no repository folder was added by hand.`);
+        return;
+      }
+      const pick = await vscode.window.showQuickPick(added, { placeHolder: T`Repository folder to stop showing` });
+      if (pick) {
+        await repos.remove(pick);
+      }
+    }),
+    vscode.commands.registerCommand('dotGitExplorer.show', () => vscode.commands.executeCommand('dotGitExplorer.focus')),
     tracker,
     vscode.window.registerFileDecorationProvider(tracker),
     tracker.onDidChange(showTrackingMessage),
@@ -138,8 +185,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     { dispose: () => watchers.forEach((w) => w.dispose()) },
     { dispose: () => timer && clearTimeout(timer) },
     vscode.commands.registerCommand('dotGitExplorer.refresh', () => {
-      provider.refresh();
-      objectsProvider.refresh();
+      repos.refresh(); // also refreshes both trees and the file watchers
       void tracker.update();
     }),
     vscode.commands.registerCommand('dotGitExplorer.revealInOS', (node: GitNode) =>
@@ -168,10 +214,6 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
       if (pick) {
         await vscode.workspace.getConfiguration('dotGitExplorer').update('language', pick.value, vscode.ConfigurationTarget.Global);
       }
-    }),
-    vscode.workspace.onDidChangeWorkspaceFolders(() => {
-      provider.refresh();
-      void rebuildWatchers();
     }),
   );
 
@@ -206,8 +248,40 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     }
   }
 
+  void welcomeOnFirstRun(context, repos, addRepository);
+
   // Exposed for integration tests.
   return { provider, objectsProvider, tracker };
+}
+
+const WELCOMED_KEY = 'dotGitExplorer.welcomed';
+
+/**
+ * Right after installation the views are at the bottom of the Explorer, often collapsed, and easy to miss:
+ * the first time the extension runs, open the .git view, or say why nothing can be shown and offer the fix.
+ */
+async function welcomeOnFirstRun(context: vscode.ExtensionContext, repos: Repositories, addRepository: () => Promise<void>): Promise<void> {
+  if (context.globalState.get<boolean>(WELCOMED_KEY) || context.extensionMode === vscode.ExtensionMode.Test) {
+    return;
+  }
+  await context.globalState.update(WELCOMED_KEY, true);
+  const found = await repos.list();
+  if (found.length > 0) {
+    await vscode.commands.executeCommand('dotGitExplorer.focus');
+    void vscode.window.showInformationMessage(
+      T`Dot Git Explorer: the .git view in the Explorer shows ${found.map((r) => r.label).join(', ')}. Click a file to see it decoded.`);
+    return;
+  }
+  const openFolder = T`Open Folder…`;
+  const choose = T`Choose a Repository Folder…`;
+  const answer = await vscode.window.showInformationMessage(
+    T`Dot Git Explorer is installed. Open a folder that is a git repository (or contains one) to see its .git in the Explorer.`,
+    openFolder, choose);
+  if (answer === openFolder) {
+    await vscode.commands.executeCommand('workbench.action.files.openFolder');
+  } else if (answer === choose) {
+    await addRepository();
+  }
 }
 
 export function deactivate(): void {}

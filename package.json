@@ -7,7 +7,7 @@
     "color": "#242933",
     "theme": "dark"
   },
-  "version": "0.0.2",
+  "version": "0.0.3",
   "publisher": "yasstake",
   "license": "MIT",
   "pricing": "Free",
@@ -42,7 +42,9 @@
     "viewer"
   ],
   "main": "./out/src/extension.js",
-  "activationEvents": [],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "contributes": {
     "views": {
       "explorer": [
@@ -61,7 +63,17 @@
     "viewsWelcome": [
       {
         "view": "dotGitExplorer",
-        "contents": "%view.welcome%"
+        "contents": "%view.welcome.noFolder%",
+        "when": "workbenchState == empty"
+      },
+      {
+        "view": "dotGitExplorer",
+        "contents": "%view.welcome%",
+        "when": "workbenchState != empty"
+      },
+      {
+        "view": "dotGitObjects",
+        "contents": "%view.welcome.objects%"
       }
     ],
     "commands": [
@@ -119,6 +131,22 @@
         "title": "%command.showSnapshotChanges%",
         "category": "Dot Git Explorer",
         "icon": "$(list-unordered)"
+      },
+      {
+        "command": "dotGitExplorer.addRepository",
+        "title": "%command.addRepository%",
+        "category": "Dot Git Explorer",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "dotGitExplorer.removeRepository",
+        "title": "%command.removeRepository%",
+        "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.show",
+        "title": "%command.show%",
+        "category": "Dot Git Explorer"
       }
     ],
     "menus": {
@@ -127,6 +155,11 @@
           "command": "dotGitExplorer.refresh",
           "when": "view == dotGitExplorer || view == dotGitObjects",
           "group": "navigation"
+        },
+        {
+          "command": "dotGitExplorer.addRepository",
+          "when": "view == dotGitExplorer",
+          "group": "navigation@8"
         },
         {
           "command": "dotGitExplorer.startSnapshot",

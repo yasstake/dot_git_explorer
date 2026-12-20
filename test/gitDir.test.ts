@@ -3,7 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { describeEntry, isIndexFile, isKnownBinary, listDir, resolveGitDir } from '../src/gitDir';
+import { describeEntry, findGitDirs, isIndexFile, isKnownBinary, listDir, resolveGitDir } from '../src/gitDir';
 
 function tmp(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'dge-'));
@@ -56,4 +56,52 @@ test('isIndexFile', () => {
   assert.ok(isIndexFile('sharedindex.' + 'a'.repeat(40)));
   assert.ok(!isIndexFile('index.lock'));
   assert.ok(!isIndexFile(path.join('objects', 'pack', 'index')));
+});
+
+/** A minimal git directory: HEAD, objects/, refs/. */
+function fakeGitDir(dir: string): string {
+  fs.mkdirSync(path.join(dir, 'objects'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'refs'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'HEAD'), 'ref: refs/heads/main\n');
+  return dir;
+}
+
+test('findGitDirs: the folder is a repository', async () => {
+  const root = tmp();
+  const git = fakeGitDir(path.join(root, '.git'));
+  assert.deepEqual(await findGitDirs(root), [{ gitDir: git, root, where: 'self' }]);
+});
+
+test('findGitDirs: the opened folder is the .git folder itself, or a bare repository', async () => {
+  const git = fakeGitDir(path.join(tmp(), '.git'));
+  assert.deepEqual(await findGitDirs(git), [{ gitDir: git, root: git, where: 'gitDir' }]);
+  const bare = fakeGitDir(path.join(tmp(), 'repo.git'));
+  assert.deepEqual(await findGitDirs(bare), [{ gitDir: bare, root: bare, where: 'gitDir' }]);
+});
+
+test('findGitDirs: repositories in sub-folders, two levels down, skipping node_modules and dot folders', async () => {
+  const root = tmp();
+  const a = fakeGitDir(path.join(root, 'a', '.git'));
+  const b = fakeGitDir(path.join(root, 'group', 'b', '.git'));
+  fakeGitDir(path.join(root, 'group', 'x', 'too-deep', '.git'));
+  fakeGitDir(path.join(root, 'node_modules', 'pkg', '.git'));
+  fakeGitDir(path.join(root, '.cache', 'c', '.git'));
+  fakeGitDir(path.join(root, 'a', 'nested', '.git')); // inside a repository already found: not searched
+  assert.deepEqual(await findGitDirs(root), [
+    { gitDir: a, root: path.join(root, 'a'), where: 'child' },
+    { gitDir: b, root: path.join(root, 'group', 'b'), where: 'child' },
+  ]);
+});
+
+test('findGitDirs: a sub-folder of a repository, or a folder inside .git, finds the repository above', async () => {
+  const root = tmp();
+  const git = fakeGitDir(path.join(root, '.git'));
+  fs.mkdirSync(path.join(root, 'src', 'lib'), { recursive: true });
+  assert.deepEqual(await findGitDirs(path.join(root, 'src', 'lib')), [{ gitDir: git, root, where: 'parent' }]);
+  assert.deepEqual(await findGitDirs(path.join(git, 'refs')), [{ gitDir: git, root, where: 'parent' }]);
+});
+
+test('findGitDirs: nothing found', async () => {
+  // os.tmpdir() is normally not inside a repository.
+  assert.deepEqual(await findGitDirs(tmp()), []);
 });

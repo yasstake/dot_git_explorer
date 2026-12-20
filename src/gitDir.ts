@@ -50,6 +50,99 @@ export async function resolveGitDir(folder: string): Promise<string | undefined>
   return undefined;
 }
 
+/** A git directory found for a folder, and where it was found. */
+export interface FoundGitDir {
+  gitDir: string;
+  /** The folder that holds it (the working tree), or the git dir itself for a bare repository. */
+  root: string;
+  /** How it relates to the folder that was searched. */
+  where: 'self' | 'gitDir' | 'child' | 'parent';
+}
+
+async function isFile(p: string): Promise<boolean> {
+  return fs.promises.stat(p).then((s) => s.isFile(), () => false);
+}
+
+async function isDirectory(p: string): Promise<boolean> {
+  return fs.promises.stat(p).then((s) => s.isDirectory(), () => false);
+}
+
+/** `dir` itself is a git directory (an opened .git folder, or a bare repository): HEAD, objects/, refs/. */
+export async function isGitDirectory(dir: string): Promise<boolean> {
+  return (await isFile(path.join(dir, 'HEAD'))) && (await isDirectory(path.join(dir, 'objects')))
+    && (await isDirectory(path.join(dir, 'refs')));
+}
+
+/** Folders not searched for repositories below an opened folder: large and never repositories of interest. */
+const SKIP_DIRS = new Set(['node_modules', 'bower_components', 'vendor', 'target', 'dist', 'build', 'out']);
+
+/**
+ * Find the git directories to show for an opened folder, the way a person would expect:
+ *
+ * 1. the folder's own `.git` (directory, or `gitdir:` file),
+ * 2. the folder itself when it is a git directory (an opened `.git` folder, or a bare repository),
+ * 3. repositories in sub-folders, up to `maxDepth` levels down (a folder holding several repositories),
+ * 4. otherwise the repository the folder is inside (a sub-folder of a repository was opened),
+ *    including a folder inside a `.git` directory.
+ *
+ * Only reads the file system. Results are in that order, without duplicates.
+ */
+export async function findGitDirs(folder: string, maxDepth = 2, maxDirs = 2000): Promise<FoundGitDir[]> {
+  const own = await resolveGitDir(folder);
+  if (own) {
+    return [{ gitDir: own, root: folder, where: 'self' }];
+  }
+  if (await isGitDirectory(folder)) {
+    return [{ gitDir: folder, root: folder, where: 'gitDir' }];
+  }
+
+  // Breadth first, so nearer repositories come first; a repository's own folders are not searched further.
+  const found: FoundGitDir[] = [];
+  let level = [folder];
+  let visited = 0;
+  for (let depth = 1; depth <= maxDepth && level.length > 0 && visited < maxDirs; depth++) {
+    const next: string[] = [];
+    for (const dir of level) {
+      let dirents: fs.Dirent[];
+      try {
+        dirents = await fs.promises.readdir(dir, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      dirents.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+      for (const d of dirents) {
+        if (!d.isDirectory() || d.name.startsWith('.') || SKIP_DIRS.has(d.name) || ++visited > maxDirs) {
+          continue;
+        }
+        const child = path.join(dir, d.name);
+        const gitDir = await resolveGitDir(child);
+        if (gitDir) {
+          found.push({ gitDir, root: child, where: 'child' });
+        } else if (await isGitDirectory(child)) {
+          found.push({ gitDir: child, root: child, where: 'child' });
+        } else {
+          next.push(child);
+        }
+      }
+    }
+    level = next;
+  }
+  if (found.length > 0) {
+    return found;
+  }
+
+  for (let dir = path.dirname(folder), prev = folder; dir !== prev; prev = dir, dir = path.dirname(dir)) {
+    if (path.basename(prev) === '.git' && (await isGitDirectory(prev))) {
+      return [{ gitDir: prev, root: dir, where: 'parent' }];
+    }
+    const gitDir = await resolveGitDir(dir);
+    if (gitDir) {
+      return [{ gitDir, root: dir, where: 'parent' }];
+    }
+  }
+  return [];
+}
+
 /** List a directory: folders first, then files, each sorted by name. */
 export async function listDir(dir: string): Promise<DirEntry[]> {
   const dirents = await fs.promises.readdir(dir, { withFileTypes: true });

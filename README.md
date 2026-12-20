@@ -48,8 +48,11 @@ Extensions view → `…` menu → **Install from VSIX…** (or run
 
 ## Usage
 
-1. Open a folder that is a git repository (or contains one).
-2. In the Explorer sidebar, open the **.git** view.
+1. Open a folder that is a git repository (or contains one) with **File → Open Folder…**, or run
+   `code .` in the repository. Sub-folders of a repository, a `.git` folder itself and bare repositories work too.
+2. In the Explorer sidebar, open the **.git** view. On the first run the extension opens it for you;
+   later, run **Dot Git Explorer: Show the .git View** from the Command Palette.
+   A repository that isn't found can be added with **Choose a Repository Folder…** on the view title.
 3. Click a file to open its decoded view. Right-click → **Open Raw File** shows the stored bytes.
 
 Each view starts with one line saying what the file is for (`# What this file is for: ...`).
@@ -201,8 +204,11 @@ git のコマンドは、結局のところ `.git` の中のファイルを読�
 
 ### 使い方
 
-1. git リポジトリ（またはそれを含むフォルダー）を開きます。
-2. エクスプローラーのサイドバーで **.git** ビューを開きます。
+1. **ファイル → フォルダーを開く…** で git リポジトリ（またはそれを含むフォルダー）を開きます。リポジトリのフォルダーで
+   `code .` と実行しても開けます。リポジトリのサブフォルダー、`.git` フォルダーそのもの、ベアリポジトリでも表示します。
+2. エクスプローラーのサイドバーで **.git** ビューを開きます。初回は拡張が自動で開きます。2 回目以降はコマンドパレットで
+   **Dot Git Explorer: .git ビューを表示** を実行します。見つからないリポジトリは、ビュータイトルの
+   「リポジトリのフォルダーを選ぶ…」で追加できます。
 3. ファイルをクリックするとデコード表示が開きます。右クリック →「生のファイルを開く」で保存されたバイト列を表示します。
 
 **詳しくは [使い方ガイド](docs/usage.ja.md)** を参照してください。ビューの見方に加えて、`git init` → `add` → `commit` → `branch` → `merge` → `gc` と

@@ -1,9 +1,10 @@
 import { T } from './git/i18n';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import type { Repositories } from './repositories';
 import {
   describeEntry, FileLink, fileLink, hashLengthFor, isCommitGraph, isIndexFile, isKnownBinary, isLooseObject, isMtimes, isMultiPackIndex, isNestedGitDir, isPackBitmap,
-  isPackFile, isPackIndex, isRefFile, isReflog, isRevIndex, listDir, resolveGitDir,
+  isPackFile, isPackIndex, isRefFile, isReflog, isRevIndex, listDir,
 } from './gitDir';
 import { GraphViewProvider } from './graphView';
 import { IndexViewProvider } from './indexView';
@@ -49,6 +50,8 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
   readonly onDidChangeTreeData = this.changeEmitter.event;
 
   private roots: GitNode[] | undefined;
+
+  constructor(private readonly repos: Repositories) {}
 
   dispose(): void {
     this.changeEmitter.dispose();
@@ -266,17 +269,7 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
     if (this.roots) {
       return this.roots;
     }
-    const folders = vscode.workspace.workspaceFolders ?? [];
-    const roots: GitNode[] = [];
-    for (const folder of folders) {
-      if (folder.uri.scheme !== 'file') {
-        continue;
-      }
-      const gitDir = await resolveGitDir(folder.uri.fsPath);
-      if (gitDir) {
-        roots.push(new GitNode(gitDir, gitDir, true, folder.name));
-      }
-    }
+    const roots = (await this.repos.list()).map((r) => new GitNode(r.gitDir, r.gitDir, true, r.label));
     this.roots = roots;
     return roots;
   }
