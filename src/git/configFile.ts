@@ -171,12 +171,12 @@ export function parseConfig(buf: Buffer): ConfigFile {
       let trailingComment = -1;
       if (at() === 0x3d) {
         pos++;
-        // Value rules (config.c parse_value): leading blanks dropped, runs of blanks outside quotes
-        // become that many spaces and are dropped at the end, quotes toggle, escapes \n \t \b \\ \",
+        // Value rules (config.c parse_value): leading blanks dropped, blanks inside the value outside
+        // quotes kept as they are (git before 2.45 turned each into a space) and dropped at the end, quotes toggle, escapes \n \t \b \\ \",
         // backslash-newline continues the value, # or ; outside quotes start a comment.
         const out: number[] = [];
         let quote = false;
-        let spaces = 0;
+        let blanks: number[] = [];
         for (;;) {
           if (pos >= buf.length) {
             if (quote) {
@@ -197,14 +197,13 @@ export function parseConfig(buf: Buffer): ConfigFile {
           }
           if (!quote && isBlank(ch)) {
             if (out.length) {
-              spaces++;
+              blanks.push(ch);
             }
             pos++;
             continue;
           }
-          for (; spaces; spaces--) {
-            out.push(0x20);
-          }
+          out.push(...blanks);
+          blanks = [];
           if (ch === 0x5c) {
             const nx = buf[pos + 1];
             pos += 2;
