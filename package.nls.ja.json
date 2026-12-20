@@ -1,7 +1,7 @@
 {
   "view.files": ".git",
   "view.objects": "Git objects（ファイルの中身）",
-  "view.welcome": "開いているワークスペースフォルダーに .git ディレクトリが見つかりません。",
+  "view.welcome": "開いているフォルダー、そのサブフォルダー（2 階層まで）、親フォルダーのどこにも git リポジトリが見つかりません。\n[リポジトリのフォルダーを選ぶ…](command:dotGitExplorer.addRepository)\n[フォルダーを開く…](command:workbench.action.files.openFolder)\ngit init や git clone の後は「更新」を押してください。",
   "command.refresh": "更新",
   "command.revealInOS": "ファイルマネージャーで表示",
   "command.copyPath": "パスをコピー",
@@ -15,5 +15,10 @@
   "config.language": "解析ビューとツリーの説明に使う言語。ファイルに格納された内容は翻訳しません。",
   "command.startSnapshot": "スナップショットを取る（この後に変化したファイルを色付け）",
   "command.clearSnapshot": "スナップショットをクリア（変化の追跡をやめる）",
-  "command.showSnapshotChanges": "スナップショットからの変化を一覧表示"
+  "command.showSnapshotChanges": "スナップショットからの変化を一覧表示",
+  "view.welcome.noFolder": "git リポジトリのフォルダー（またはリポジトリを含むフォルダー）を開くと、ここに .git の中身が表示されます。\n[フォルダーを開く…](command:workbench.action.files.openFolder)\n[リポジトリのフォルダーを選ぶ…](command:dotGitExplorer.addRepository)",
+  "view.welcome.objects": "上の .git ビューがリポジトリを見つけると表示されます。",
+  "command.addRepository": "リポジトリのフォルダーを選ぶ…",
+  "command.removeRepository": "選んだリポジトリのフォルダーを表示しない",
+  "command.show": ".git ビューを表示"
 }

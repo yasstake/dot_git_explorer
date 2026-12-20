@@ -1171,6 +1171,16 @@ export const JA: Record<string, string> = {
   "  (missing)": "  （存在しない）",
   "{0} (does not exist)": "{0}（存在しない）",
   "\nRight-click → Open Decoded View to see the file itself.": "\nファイル自体を見るには右クリック → Open Decoded View。",
+  // src/extension.ts
+  "Show this repository": "このリポジトリを表示",
+  "Choose a git repository folder (or its .git folder)": "git リポジトリのフォルダー（またはその .git フォルダー）を選んでください",
+  "Dot Git Explorer: no .git directory was found in or above {0}.": "Dot Git Explorer: {0} とその上下のフォルダーに .git ディレクトリが見つかりません。",
+  "Dot Git Explorer: no repository folder was added by hand.": "Dot Git Explorer: 手動で追加したリポジトリのフォルダーはありません。",
+  "Repository folder to stop showing": "表示をやめるリポジトリのフォルダー",
+  "Dot Git Explorer: the .git view in the Explorer shows {0}. Click a file to see it decoded.": "Dot Git Explorer: エクスプローラーの「.git」ビューに {0} を表示しました。ファイルをクリックすると解析ビューが開きます。",
+  "Open Folder…": "フォルダーを開く…",
+  "Choose a Repository Folder…": "リポジトリのフォルダーを選ぶ…",
+  "Dot Git Explorer is installed. Open a folder that is a git repository (or contains one) to see its .git in the Explorer.": "Dot Git Explorer をインストールしました。git リポジトリのフォルダー（またはリポジトリを含むフォルダー）を開くと、エクスプローラーに .git の中身が表示されます。",
   // src/graphView.ts
   "Could not decode {0}\n\n{1}\n": "{0} を解析できませんでした\n\n{1}\n",
   // src/objectsTreeProvider.ts

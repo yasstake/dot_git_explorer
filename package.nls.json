@@ -1,7 +1,7 @@
 {
   "view.files": ".git",
   "view.objects": "Git objects (inside files)",
-  "view.welcome": "No .git directory was found in the open workspace folders.",
+  "view.welcome": "No git repository was found in the open folders, their sub-folders (2 levels) or the folders above them.\n[Choose a Repository Folder…](command:dotGitExplorer.addRepository)\n[Open Folder…](command:workbench.action.files.openFolder)\nAfter git init or git clone, press Refresh.",
   "command.refresh": "Refresh",
   "command.revealInOS": "Reveal in File Explorer",
   "command.copyPath": "Copy Path",
@@ -15,5 +15,10 @@
   "config.language": "Language of the decoded views and the tree descriptions. Stored file contents are never translated.",
   "command.startSnapshot": "Take Snapshot (color files changed after this)",
   "command.clearSnapshot": "Clear Snapshot (stop tracking changes)",
-  "command.showSnapshotChanges": "List Changes Since Snapshot"
+  "command.showSnapshotChanges": "List Changes Since Snapshot",
+  "view.welcome.noFolder": "Open a folder that is a git repository (or contains one) to see its .git here.\n[Open Folder…](command:workbench.action.files.openFolder)\n[Choose a Repository Folder…](command:dotGitExplorer.addRepository)",
+  "view.welcome.objects": "Shown when the .git view above finds a repository.",
+  "command.addRepository": "Choose a Repository Folder…",
+  "command.removeRepository": "Stop Showing a Chosen Repository Folder",
+  "command.show": "Show the .git View"
 }

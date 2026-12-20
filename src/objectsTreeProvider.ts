@@ -2,7 +2,8 @@ import { T } from './git/i18n';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { hashLengthFor, resolveGitDir } from './gitDir';
+import type { Repositories } from './repositories';
+import { hashLengthFor } from './gitDir';
 import { listPacks, PackReader } from './git/packFile';
 import { ObjectLink, objectChildren } from './git/objectWalk';
 import { listRefs, resolveRefChain } from './git/refs';
@@ -61,6 +62,8 @@ export class ObjectsNode {
 export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>, vscode.Disposable {
   private readonly changeEmitter = new vscode.EventEmitter<ObjectsNode | undefined>();
   readonly onDidChangeTreeData = this.changeEmitter.event;
+
+  constructor(private readonly repositories: Repositories) {}
 
   dispose(): void {
     this.changeEmitter.dispose();
@@ -168,17 +171,7 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
   }
 
   private async repos(): Promise<ObjectsNode[]> {
-    const out: ObjectsNode[] = [];
-    for (const folder of vscode.workspace.workspaceFolders ?? []) {
-      if (folder.uri.scheme !== 'file') {
-        continue;
-      }
-      const gitDir = await resolveGitDir(folder.uri.fsPath);
-      if (gitDir) {
-        out.push(new ObjectsNode('repo', gitDir, folder.name));
-      }
-    }
-    return out;
+    return (await this.repositories.list()).map((r) => new ObjectsNode('repo', r.gitDir, r.label));
   }
 
   private objectItem(o: ObjectNodeInfo): vscode.TreeItem {
