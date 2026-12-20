@@ -35,7 +35,7 @@ export interface MultiPackIndex {
   fanout?: number[];
   objects: MidxObject[];
   largeOffsets: number[];
-  /** RIDX: object positions sorted by (pack, offset). */
+  /** RIDX: object positions in pseudo-pack order (preferred pack first, then pack id, then offset). */
   reverseIndex?: number[];
   /** BTMP: per pack, first bit position and number of objects. */
   bitmappedPacks?: { bitmapPos: number; count: number }[];
@@ -273,7 +273,7 @@ export function formatMultiPackIndex(m: MultiPackIndex, opts: { maxRows?: number
         m.largeOffsets.forEach((v, i) => L.push(`${at(c.offset + i * 8)}  #${i} ${v}`));
         break;
       case 'RIDX':
-        L.push(T`#   object positions ([n] in OIDL) ordered by pack, then by offset inside the pack`);
+        L.push(T`#   object positions ([n] in OIDL) in pseudo-pack order: the preferred pack first, then the other packs by pack id, by offset inside each pack`);
         for (let i = 0; i < Math.min(m.reverseIndex?.length ?? 0, max); i++) {
           const pos = m.reverseIndex![i];
           const o = m.objects[pos];

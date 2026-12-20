@@ -156,10 +156,14 @@ test('multi-pack-index matches the .idx files of every pack', () => {
     assert.equal(`${o.packId} ${o.offset}`, expected.get(o.oid), o.oid);
   }
   assert.ok(m.reverseIndex && m.reverseIndex.length === m.objects.length, 'RIDX expected with --bitmap');
-  // RIDX lists objects by (pack, offset)
+  // RIDX lists objects in pseudo-pack order: the preferred pack first, then the other packs by
+  // pack id, by offset inside each pack. Which pack git prefers depends on its version.
   const keys = m.reverseIndex!.map((p) => [m.objects[p].packId, m.objects[p].offset]);
+  const preferred = keys[0][0];
+  const rank = (id: number) => (id === preferred ? -1 : id);
   for (let k = 1; k < keys.length; k++) {
-    assert.ok(keys[k - 1][0] < keys[k][0] || (keys[k - 1][0] === keys[k][0] && keys[k - 1][1] < keys[k][1]));
+    const [a, b] = [keys[k - 1], keys[k]];
+    assert.ok(rank(a[0]) < rank(b[0]) || (a[0] === b[0] && a[1] < b[1]), `RIDX row ${k}`);
   }
   const text = formatMultiPackIndex(m);
   assert.match(text, /PART 1  SUMMARY/);

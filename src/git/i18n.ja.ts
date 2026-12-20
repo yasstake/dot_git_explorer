@@ -412,7 +412,7 @@ export const JA: Record<string, string> = {
   "{0}  [{1}] pack {2}  offset {3}  ": "{0}  [{1}] pack {2}  オフセット {3}  ",
   "large offset #{0} = ": "大きなオフセット #{0} = ",
   "(empty)": "（空）",
-  "#   object positions ([n] in OIDL) ordered by pack, then by offset inside the pack": "#   object の位置（OIDL の [n]）を、pack 順、次に pack 内のオフセット順に並べたもの",
+  "#   object positions ([n] in OIDL) in pseudo-pack order: the preferred pack first, then the other packs by pack id, by offset inside each pack": "#   object の位置（OIDL の [n]）を疑似 pack 順に並べたもの：優先 pack が先頭、残りの pack は pack id 順、各 pack 内はオフセット順",
   "{0}, pack {1}, offset {2}": "{0}、pack {1}、オフセット {2}",
   "out of range": "範囲外",
   "#   each row: <first bit position of the pack's objects> <number of objects>": "#   各行: <その pack の object の最初のビット位置> <object 数>",

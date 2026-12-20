@@ -138,7 +138,12 @@ test('config: same settings as git config --list, every byte accounted for', () 
   ].join('\n'));
   const buf = fs.readFileSync(file);
   const c = parseConfig(buf);
-  assert.deepEqual(configList(c), git(tmp, 'config', '--file', file, '--list').split('\n'));
+  // The parser follows git 2.45+, which keeps blanks inside a value as they are. Older git turned
+  // each into a space, so compare in that form when the installed git is older.
+  const [major, minor] = git(tmp, 'version').match(/(\d+)\.(\d+)/)!.slice(1).map(Number);
+  const oldGit = major < 2 || (major === 2 && minor < 45);
+  const parsed = configList(c).map((l) => (oldGit ? l.replace(/^(section\.subsec\.sp=.*)$/, (m) => m.replace(/\t/g, ' ')) : l));
+  assert.deepEqual(parsed, git(tmp, 'config', '--file', file, '--list').split('\n'));
   // Entries are in order and cover the file except for newlines.
   let pos = 0;
   for (const e of c.entries) {
