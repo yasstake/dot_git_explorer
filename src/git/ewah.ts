@@ -122,3 +122,22 @@ export function setBits(bits: Uint8Array): number[] {
   }
   return out;
 }
+
+/**
+ * The stored words of a bitmap, one line per run-length word and literal word, with file offsets
+ * (e.offset must be the offset of the bitmap in the file shown).
+ */
+export function ewahLines(e: Ewah, prefix: string, maxRuns: number): string[] {
+  const L: string[] = [];
+  const hex = (n: number) => '0x' + n.toString(16).padStart(8, '0');
+  L.push(T`${prefix}bit size ${e.bitSize}, ${e.wordCount} word(s), last RLW at word ${e.rlwPosition}, ${bitCount(e.bits)} bit(s) set`);
+  const wordAt = (w: number) => `@${hex(e.offset + 8 + w * 8)}`;
+  e.runs.slice(0, maxRuns).forEach((r) => {
+    L.push(T`${prefix}${wordAt(r.wordIndex)}  RLW  running bit ${r.runningBit} × ${r.runLength} word(s), then ${r.literalCount} literal word(s)`);
+    r.literals.forEach((lit, k) => L.push(T`${prefix}${wordAt(r.wordIndex + 1 + k)}  literal ${lit.toString(16).padStart(16, '0')}`));
+  });
+  if (e.runs.length > maxRuns) {
+    L.push(T`${prefix}... (${e.runs.length - maxRuns} more run(s) not shown)`);
+  }
+  return L;
+}

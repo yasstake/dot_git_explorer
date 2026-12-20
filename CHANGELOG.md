@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- fsmonitor (`core.fsmonitor = true`): the `FSMN` index extension is decoded (token or time stamp,
+  EWAH bitmap, and the entries git must still check). `fsmonitor--daemon.ipc` opens a view that
+  explains the socket without opening it, and `fsmonitor--daemon/cookies/*` are explained.
+
 ## 0.0.2
 
 - Snapshot button on the `.git` view title: take a snapshot, run a git command, and see what it

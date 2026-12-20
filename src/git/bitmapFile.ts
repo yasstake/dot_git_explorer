@@ -5,7 +5,7 @@
 
 import { T } from './i18n';
 import { createHash } from 'crypto';
-import { bitCount, Ewah, parseEwah, setBits, xorBits } from './ewah';
+import { bitCount, Ewah, ewahLines, parseEwah, setBits, xorBits } from './ewah';
 import { hex, hexdumpLines } from './looseObjectFile';
 
 export const BITMAP_OPTIONS: Record<number, string> = {
@@ -175,20 +175,6 @@ export interface FormatBitmapOptions {
 }
 
 const TYPE_NAMES = ['commits', 'trees', 'blobs', 'tags'];
-
-function ewahLines(e: Ewah, prefix: string, maxRuns: number): string[] {
-  const L: string[] = [];
-  L.push(T`${prefix}bit size ${e.bitSize}, ${e.wordCount} word(s), last RLW at word ${e.rlwPosition}, ${bitCount(e.bits)} bit(s) set`);
-  const wordAt = (w: number) => `@${hex(e.offset + 8 + w * 8, 8)}`;
-  e.runs.slice(0, maxRuns).forEach((r) => {
-    L.push(T`${prefix}${wordAt(r.wordIndex)}  RLW  running bit ${r.runningBit} × ${r.runLength} word(s), then ${r.literalCount} literal word(s)`);
-    r.literals.forEach((lit, k) => L.push(T`${prefix}${wordAt(r.wordIndex + 1 + k)}  literal ${lit.toString(16).padStart(16, '0')}`));
-  });
-  if (e.runs.length > maxRuns) {
-    L.push(T`${prefix}... (${e.runs.length - maxRuns} more run(s) not shown)`);
-  }
-  return L;
-}
 
 export function formatBitmap(b: BitmapFile, opts: FormatBitmapOptions = {}): string {
   const L: string[] = [];

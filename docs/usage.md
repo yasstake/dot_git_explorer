@@ -156,7 +156,7 @@ and that its SHA-1 is the file name (`objects/ce/0136…`).
 | File | What the decoded view shows |
 | --- | --- |
 | `objects/xx/yyyy…` (loose objects) | zlib header, the `<type> <size>\0` header, commit / tag header lines and message, tree entries (mode, name, object id), blob content |
-| `index` | Header, every entry with all fields (ctime/mtime, dev/ino, mode, uid/gid, size, object, flags, path), extensions (TREE, REUC, ...), checksum. Versions 2–4 |
+| `index` | Header, every entry with all fields (ctime/mtime, dev/ino, mode, uid/gid, size, object, flags, path), extensions (TREE, REUC, FSMN, ...), checksum. Versions 2–4 |
 | `HEAD`, `refs/…`, `packed-refs`, `FETCH_HEAD` | Where each ref leads (`HEAD -> refs/heads/main -> <commit>` with the commit's subject), every line split into fields |
 | `ORIG_HEAD`, `MERGE_HEAD`, ... | The ref view (an octopus `MERGE_HEAD` lists one commit per merged branch) |
 | `logs/HEAD`, `logs/refs/…` (reflogs) | Newest first like `git reflog` (`main@{0}`, ...), then every line split into old object, new object, name, email, time, timezone and message. Updates when git appends |
@@ -164,6 +164,7 @@ and that its SHA-1 is the file name (`objects/ce/0136…`).
 | `objects/info/commit-graph`, `multi-pack-index` | One row per commit (or object), the chunk table and every chunk |
 | `config`, `description`, `info/exclude`, hooks, `COMMIT_EDITMSG` and other small text files | Each line with its offset and meaning. For config, the `git config --list` style list and notes on well-known keys |
 | Rebase / cherry-pick / revert / bisect in progress | What the todo list, onto, orig-head, author-script and the rest mean |
+| `fsmonitor--daemon.ipc`, `fsmonitor--daemon/cookies/*` (with `core.fsmonitor = true`) | What the file system monitor's socket and sync cookies are for. The socket is never opened |
 
 See [All features in the README](../README.md#all-features) for the complete list.
 

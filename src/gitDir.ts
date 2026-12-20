@@ -118,6 +118,8 @@ export function describeEntry(relPath: string): string | undefined {
     'REVERT_HEAD': T`commit being reverted`,
     'AUTO_MERGE': T`tree of the conflicted merge`,
     'BISECT_HEAD': T`bisect --no-checkout position`,
+    'fsmonitor--daemon': T`fsmonitor daemon working dir`,
+    'fsmonitor--daemon/cookies': T`fsmonitor sync cookies (short-lived)`,
   };
   if (known[p]) {
     return known[p];

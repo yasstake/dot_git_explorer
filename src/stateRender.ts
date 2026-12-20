@@ -7,7 +7,7 @@ import { parseConfig } from './git/configFile';
 import { formatMtimes, parseMtimes } from './git/mtimesFile';
 import { listPacks } from './git/packFile';
 import { parsePackIndex } from './git/packIndex';
-import { candidateOids, decodeStateFile, formatStateDoc, StateContext } from './git/stateFiles';
+import { candidateOids, decodeStateFile, formatSpecialFile, formatStateDoc, StateContext } from './git/stateFiles';
 import { describeObject, resolveAbbrevs } from './git/store';
 import { hashLengthFor, isMtimes } from './gitDir';
 
@@ -17,6 +17,11 @@ const MAX_DESCRIBED = 500;
 /** Decode one file of the git dir as text (no VS Code dependency, used by tests too). */
 export async function renderStateFile(gitDir: string, filePath: string): Promise<string> {
   const rel = path.relative(gitDir, filePath);
+  const st = await fs.promises.lstat(filePath);
+  if (!st.isFile() && !st.isSymbolicLink()) {
+    // A socket (fsmonitor--daemon.ipc) or FIFO: reading it would block or fail, and it holds nothing.
+    return formatSpecialFile(rel, st.isSocket() ? 'socket' : st.isFIFO() ? 'fifo' : 'other');
+  }
   const buf = await fs.promises.readFile(filePath);
   const hashLength = await hashLengthFor(gitDir);
   if (isMtimes(rel)) {

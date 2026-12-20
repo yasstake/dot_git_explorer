@@ -19,7 +19,8 @@ export type StateKind =
   | 'config' | 'description' | 'exclude' | 'attributes' | 'sparse' | 'hook' | 'message' | 'mergeMode'
   | 'todo' | 'oid' | 'oidList' | 'refName' | 'number' | 'flag' | 'value' | 'authorScript' | 'rewritten'
   | 'updateRefs' | 'patch' | 'mbox' | 'amInfo' | 'bisectLog' | 'bisectTerms' | 'infoPacks' | 'alternates'
-  | 'keep' | 'promisor' | 'shallow' | 'infoRefs' | 'grafts' | 'pathLink' | 'graphChain' | 'text';
+  | 'keep' | 'promisor' | 'shallow' | 'infoRefs' | 'grafts' | 'pathLink' | 'graphChain' | 'text'
+  | 'socket' | 'cookie';
 
 export interface StateFileSpec {
   kind: StateKind;
@@ -68,6 +69,7 @@ const TOP: Record<string, StateFileSpec> = {
   'objects/info/alternates': s('alternates', 'Alternate object stores', 'borrowed object stores', 'Other object directories this repository reads objects from (clone --shared / --reference). Objects found there are not copied here.'),
   'objects/info/http-alternates': s('alternates', 'Alternate object stores (HTTP)', 'borrowed object stores', 'Like alternates, but URLs used by dumb HTTP clients.'),
   'objects/info/commit-graphs/commit-graph-chain': s('graphChain', 'Commit-graph chain', 'split commit-graph layers', 'The layers of a split commit-graph, oldest (base) first. Each line names objects/info/commit-graphs/graph-<hash>.graph.'),
+  'fsmonitor--daemon.ipc': s('socket', 'fsmonitor daemon socket', 'fsmonitor daemon socket', 'The Unix domain socket through which git commands talk to the running `git fsmonitor--daemon` (core.fsmonitor = true) to ask which files changed since their last token. It is not a regular file and holds no data; it disappears when the daemon stops. Windows uses a named pipe instead, and a repository on a network drive puts it under ~/ or fsmonitor.socketDir.'),
   'objects/pack/multi-pack-index.d/multi-pack-index-chain': s('graphChain', 'Multi-pack-index chain', 'incremental midx layers', 'The layers of an incremental multi-pack-index, oldest first. Each line names multi-pack-index.d/multi-pack-index-<hash>.midx.'),
 };
 
@@ -211,6 +213,9 @@ function rawStateFileSpec(relPath: string): StateFileSpec | undefined {
     const when = HOOKS[name] && tr(HOOKS[name]);
     return { ...s('hook', T`Hook script: ${m[1]}`, m[1].endsWith('.sample') ? T`sample (inactive)` : when ? T`hook` : T`not a known hook name`,
       when ? T`Runs on: ${when}.` : T`git runs hooks only by their documented names; this name is not one of them.`), sample: m[1].endsWith('.sample') };
+  }
+  if ((m = /^fsmonitor--daemon\/cookies\/([^/]+)$/.exec(p)) && !wt) {
+    return s('cookie', T`fsmonitor sync cookie ${m[1]}`, T`fsmonitor cookie (short-lived)`, T`An empty file the fsmonitor daemon creates and deletes right away. When the daemon sees its own cookie appear in the file system events, it knows it has received every change made before the request. The name is <process id>-<sequence number>.`);
   }
   if ((m = /^objects\/pack\/([^/]+)\.keep$/.exec(p)) && !wt) {
     return s('keep', T`Pack keep marker`, T`pack is kept`, T`Marks ${m[1]}.pack as kept: git repack / gc never deletes it or repacks its objects into another pack.`);
@@ -849,6 +854,11 @@ export function decodeAs(spec: StateFileSpec, buf: Buffer, ctx: StateContext = {
         sum.push(T`No alternates.`);
       }
       break;
+    case 'cookie':
+      sum.push(spec.about);
+      sum.push(buf.length === 0 ? T`Empty, as expected: only its appearance matters.` : T`Not empty (${buf.length} bytes); git writes cookies empty.`);
+      rows.forEach((r) => (r.note = T`content`));
+      break;
     case 'keep':
       sum.push(spec.about);
       sum.push(buf.length ? T`Reason: ${buf.toString('utf8').trim()}` : T`Empty: no reason recorded (e.g. made by git repack --keep-pack or by hand).`);
@@ -902,6 +912,38 @@ export function decodeAs(spec: StateFileSpec, buf: Buffer, ctx: StateContext = {
 
 // ---------------------------------------------------------------------------
 // Text rendering
+
+/**
+ * A file of the git dir that is not a regular file (a socket or a FIFO): it holds no bytes, so the
+ * viewer does not open it and only says what it is.
+ */
+export function formatSpecialFile(relPath: string, type: 'socket' | 'fifo' | 'other'): string {
+  const spec = stateFileSpec(relPath);
+  const name = relPath.split(path.sep).join('/');
+  const rule = '='.repeat(78);
+  const typeText = type === 'socket' ? T`a Unix domain socket` : type === 'fifo' ? T`a named pipe (FIFO)` : T`a special file`;
+  const L: string[] = [];
+  L.push(T`# ${spec?.title ?? name} (${name}) — decoded view`);
+  L.push('');
+  L.push(rule);
+  L.push(T`PART 1  SUMMARY  (made by this viewer)`);
+  L.push(rule);
+  L.push(T`Type: ${typeText}, not a regular file.`);
+  if (spec) {
+    L.push(spec.about);
+  }
+  if (type === 'socket') {
+    L.push(T`A program listens on it and others connect to it to exchange messages; the messages are not stored anywhere.`);
+  }
+  L.push('');
+  L.push('');
+  L.push(rule);
+  L.push(T`PART 2  FILE LAYOUT`);
+  L.push(rule);
+  L.push(T`(nothing stored: ${typeText} has no content. The viewer did not open it, so nothing was sent to it.)`);
+  L.push('');
+  return L.join('\n');
+}
 
 export function formatStateDoc(doc: StateDoc, opts: { name?: string; maxRows?: number } = {}): string {
   if (doc.rendered) {

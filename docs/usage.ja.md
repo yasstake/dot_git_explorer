@@ -156,7 +156,7 @@ PART 2  FILE LAYOUT  （ファイルに格納されたすべてを、バイト�
 | ファイル | 解析ビューで見えるもの |
 | --- | --- |
 | `objects/xx/yyyy…`（ルーズオブジェクト） | zlib ヘッダー、`<type> <size>\0` ヘッダー、commit / tag のヘッダー行とメッセージ、tree のエントリ（モード・名前・object id）、blob の中身 |
-| `index` | ヘッダー、全エントリの全フィールド（ctime/mtime、dev/ino、モード、uid/gid、サイズ、object、フラグ、パス）、拡張（TREE、REUC など）、チェックサム。v2〜v4 |
+| `index` | ヘッダー、全エントリの全フィールド（ctime/mtime、dev/ino、モード、uid/gid、サイズ、object、フラグ、パス）、拡張（TREE、REUC、FSMN など）、チェックサム。v2〜v4 |
 | `HEAD`、`refs/…`、`packed-refs`、`FETCH_HEAD` | ref のたどり方（`HEAD -> refs/heads/main -> <commit>` とコミットの件名）、各行のフィールド |
 | `ORIG_HEAD`、`MERGE_HEAD` など | ref ビュー（octopus マージの `MERGE_HEAD` はブランチごとに 1 行） |
 | `logs/HEAD`、`logs/refs/…`（reflog） | `git reflog` と同じ新しい順の一覧（`main@{0}` …）、各行を旧 object・新 object・名前・メール・時刻・タイムゾーン・メッセージに分解。git が追記すると自動更新 |
@@ -164,6 +164,7 @@ PART 2  FILE LAYOUT  （ファイルに格納されたすべてを、バイト�
 | `objects/info/commit-graph`、`multi-pack-index` | コミット（または object）ごとの 1 行表、チャンク表と全チャンク |
 | `config`、`description`、`info/exclude`、フック、`COMMIT_EDITMSG` などの小さなテキスト | 各行をオフセットと意味付きで表示。config は `git config --list` 相当の一覧と、よく使うキーの説明 |
 | rebase / cherry-pick / revert / bisect の途中状態 | todo リスト、onto、orig-head、author-script などの意味 |
+| `fsmonitor--daemon.ipc`、`fsmonitor--daemon/cookies/*`（`core.fsmonitor = true` のとき） | ファイルシステムモニタのソケットと同期クッキーの役割。ソケットは開かない |
 
 完全な一覧は [README の All features](../README.md#all-features) を参照してください。
 
