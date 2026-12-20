@@ -1,3 +1,24 @@
+# Publishing
+
+## GitHub Releases (current way to distribute)
+
+While the extension is not on the Marketplace, each version is distributed as a `.vsix` attached to
+a GitHub release. The `Release` workflow (`.github/workflows/release.yml`) builds, tests and packages
+the extension and creates the release, using that version's section of `CHANGELOG.md` as the notes.
+
+1. Bump `version` in `package.json` and add a `## <version>` section to `CHANGELOG.md`; merge to `main`.
+2. Push a tag that matches the version:
+
+   ```sh
+   git tag v0.0.3 && git push origin v0.0.3
+   ```
+
+   Or run it by hand: **Actions → Release → Run workflow** (uses the version in `package.json` and
+   creates the tag). Running it again for a version that already has a release replaces the `.vsix`.
+
+Every CI run also keeps the built `.vsix` for 30 days as a download on the run's page
+(**Actions → CI → the run → Artifacts**), for trying a change before it is released.
+
 # Publishing to the VS Code Marketplace
 
 Neither way below needs an Azure subscription, an Azure DevOps organization or a Personal

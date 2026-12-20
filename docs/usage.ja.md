@@ -17,21 +17,21 @@ Dot Git Explorer は、リポジトリの `.git` ディレクトリにあるす�
 
 ## 1. インストール
 
-### Marketplace から
+現在、この拡張は Visual Studio Marketplace には掲載されていません。GitHub のリリースに添付された
+`.vsix` ファイルからインストールしてください。
 
-1. VS Code の左端のアクティビティバーで **拡張機能**（`Ctrl+Shift+X` / macOS は `Cmd+Shift+X`）を開きます。
-2. 検索欄に `Dot Git Explorer` と入力します。
-3. 発行元が **yasstake** の **Dot Git Explorer** を選び、**インストール** を押します。
+1. [最新のリリース](https://github.com/yasstake/dot_git_explorer/releases/latest)を開き、**Assets** にある `dot-git-explorer-<バージョン>.vsix` をダウンロードします。
+2. VS Code の左端のアクティビティバーで **拡張機能**（`Ctrl+Shift+X` / macOS は `Cmd+Shift+X`）を開きます。
+3. 拡張機能ビュー右上の `…` メニュー →「VSIX からのインストール…」で、ダウンロードしたファイルを選びます。
 
 コマンドラインからでもインストールできます。
 
 ```sh
-code --install-extension yasstake.dot-git-explorer
+code --install-extension dot-git-explorer-<バージョン>.vsix
 ```
 
-### .vsix ファイルから
-
-拡張機能ビュー右上の `…` メニュー →「VSIX からのインストール…」で `.vsix` ファイルを選びます。
+更新するときは、新しい `.vsix` をダウンロードして同じ手順でインストールします。`.vsix` から入れた拡張は
+VS Code が自動では更新しません。
 
 対応バージョンは VS Code 1.85 以降です。git コマンド自体は拡張には不要ですが、ハンズオン（7 章）では使います。
 

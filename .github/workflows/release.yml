@@ -1,0 +1,66 @@
+name: Release
+
+# Builds the .vsix and attaches it to a GitHub Release, so anyone can download and install it.
+# Run it by pushing a tag such as v0.0.3 (it must match "version" in package.json), or by hand
+# from Actions → Release → Run workflow, which uses the version in package.json.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Read the version
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+      - name: Configure git for test repositories
+        run: |
+          git config --global user.name "CI"
+          git config --global user.email "ci@example.invalid"
+          git config --global init.defaultBranch main
+      - run: npm ci
+      - run: npm test
+      - name: Package
+        run: npx --yes @vscode/vsce package --out "dot-git-explorer-${{ steps.version.outputs.version }}.vsix"
+      - name: Release notes from CHANGELOG.md
+        run: |
+          awk -v v="${{ steps.version.outputs.version }}" '
+            /^## / { on = ($2 == v); next }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          cat >> notes.md <<'NOTES'
+
+          ### Install
+
+          Download the `.vsix` below, then in VS Code: Extensions view → `…` menu → **Install from VSIX…**,
+          or run `code --install-extension dot-git-explorer-<version>.vsix`.
+          NOTES
+      - name: Create or update the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          file="dot-git-explorer-$VERSION.vsix"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" "$file" --clobber
+          else
+            gh release create "$tag" "$file" --title "Dot Git Explorer $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
+          fi
