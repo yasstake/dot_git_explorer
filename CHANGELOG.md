@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.4
+
+- Checksums: when the value the viewer computes equals the stored one, only `result OK` is shown
+  (it was printed twice). A different value is still shown next to the stored one. Applies to
+  `index`, `.pack`, `.idx`, `.rev`, `.bitmap`, `commit-graph`, `multi-pack-index` and the adler-32
+  of loose objects.
+
 ## 0.0.3
 
 - Works right after installing: on its first run the extension opens the `.git` view, or explains
