@@ -6,6 +6,7 @@
 // Format reference: https://git-scm.com/docs/gitformat-pack (pack-*.rev files)
 
 import { T } from './i18n';
+import { checksumResultLines, trailingHashWhat } from './checksum';
 import { createHash } from 'crypto';
 import { hex } from './looseObjectFile';
 
@@ -164,8 +165,7 @@ export function formatRevIndex(r: RevIndex, opts: FormatRevIndexOptions = {}): s
   L.push('');
   L.push(T`## Checksum  ${at(r.checksumOffset)}, ${r.hashLength} bytes`);
   L.push(T`stored       ${r.checksum}`);
-  L.push(T`computed     ${r.computedChecksum}  (${r.hashLength === 32 ? T`SHA-256` : T`SHA-1`} of all preceding bytes)`);
-  L.push(T`result       ${r.checksumOk ? T`OK` : T`MISMATCH`}`);
+  L.push(...checksumResultLines(r.computedChecksum, r.checksumOk, trailingHashWhat(r.hashLength)));
   L.push('');
   return L.join('\n');
 }

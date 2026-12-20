@@ -5,6 +5,7 @@
 // Format reference: https://git-scm.com/docs/gitformat-pack (multi-pack-index section)
 
 import { T, tr } from './i18n';
+import { checksumResultLines, trailingHashWhat } from './checksum';
 import { createHash } from 'crypto';
 import { ChunkTable, findChunk, parseChunkTable } from './chunkFile';
 import { hex, hexdumpLines } from './looseObjectFile';
@@ -295,8 +296,7 @@ export function formatMultiPackIndex(m: MultiPackIndex, opts: { maxRows?: number
 
   L.push(T`## Checksum  ${at(m.checksumOffset)}, ${m.hashLength} bytes`);
   L.push(T`stored       ${m.checksum}`);
-  L.push(T`computed     ${m.computedChecksum}  (${m.hashLength === 32 ? T`SHA-256` : T`SHA-1`} of all preceding bytes)`);
-  L.push(T`result       ${m.checksumOk ? T`OK` : T`MISMATCH`}`);
+  L.push(...checksumResultLines(m.computedChecksum, m.checksumOk, trailingHashWhat(m.hashLength)));
   L.push('');
   return L.join('\n');
 }

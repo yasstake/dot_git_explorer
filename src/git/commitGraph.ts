@@ -5,6 +5,7 @@
 // Format reference: https://git-scm.com/docs/gitformat-commit-graph
 
 import { T, tr } from './i18n';
+import { checksumResultLines, trailingHashWhat } from './checksum';
 import { createHash } from 'crypto';
 import { Chunk, ChunkTable, findChunk, parseChunkTable } from './chunkFile';
 import { hex, hexdumpLines } from './looseObjectFile';
@@ -446,8 +447,7 @@ export function formatCommitGraph(g: CommitGraph, opts: FormatCommitGraphOptions
 
   L.push(T`## Checksum  ${at(g.checksumOffset)}, ${g.hashLength} bytes`);
   L.push(T`stored       ${g.checksum}`);
-  L.push(T`computed     ${g.computedChecksum}  (${g.hashLength === 32 ? T`SHA-256` : T`SHA-1`} of all preceding bytes)`);
-  L.push(T`result       ${g.checksumOk ? T`OK` : T`MISMATCH`}`);
+  L.push(...checksumResultLines(g.computedChecksum, g.checksumOk, trailingHashWhat(g.hashLength)));
   L.push('');
   return L.join('\n');
 }

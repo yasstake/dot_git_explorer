@@ -5,6 +5,7 @@
 // Format reference: https://git-scm.com/docs/gitformat-pack
 
 import { T } from './i18n';
+import { checksumResultLines, trailingHashWhat } from './checksum';
 import { createHash } from 'crypto';
 import { hex } from './looseObjectFile';
 
@@ -307,8 +308,7 @@ export function formatPackIndex(idx: PackIndex, opts: FormatPackIndexOptions = {
   L.push('');
   L.push(T`## ${sec++}. Index checksum  ${at(idx.checksumOffset)}, ${idx.hashLength} bytes`);
   L.push(T`stored       ${idx.checksum}`);
-  L.push(T`computed     ${idx.computedChecksum}  (${idx.hashLength === 32 ? T`SHA-256` : T`SHA-1`} of all preceding bytes)`);
-  L.push(T`result       ${idx.checksumOk ? T`OK` : T`MISMATCH`}`);
+  L.push(...checksumResultLines(idx.computedChecksum, idx.checksumOk, trailingHashWhat(idx.hashLength)));
   L.push('');
   return L.join('\n');
 }

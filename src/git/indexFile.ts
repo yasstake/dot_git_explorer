@@ -5,6 +5,7 @@
 // Format reference: https://git-scm.com/docs/index-format
 
 import { T, tr } from './i18n';
+import { checksumResultLines, trailingHashWhat } from './checksum';
 import { createHash } from 'crypto';
 import { Ewah, ewahLines, parseEwah, setBits } from './ewah';
 
@@ -553,15 +554,11 @@ export function formatIndex(idx: GitIndex): string {
 
   L.push(T`## 4. Checksum  ${at(idx.fileSize - idx.hashLength)}, ${idx.hashLength} bytes`);
   L.push(T`stored       ${idx.checksum}`);
-  const algo = idx.hashLength === 32 ? T`SHA-256` : T`SHA-1`;
-  if (idx.checksumOk) {
-    // The value the viewer computed equals the stored one, so it is not shown a second time.
-    L.push(T`result       OK  (the ${algo} of all preceding bytes, computed by this viewer, equals the stored value)`);
+  if (!idx.checksumOk && /^0+$/.test(idx.checksum)) {
+    L.push(T`computed     ${idx.computedChecksum}  (${trailingHashWhat(idx.hashLength)})`);
+    L.push(T`result       not stored (all zeros; index.skipHash is probably enabled)`);
   } else {
-    L.push(T`computed     ${idx.computedChecksum}  (${algo} of all preceding bytes)`);
-    L.push(/^0+$/.test(idx.checksum)
-      ? T`result       not stored (all zeros; index.skipHash is probably enabled)`
-      : T`result       MISMATCH`);
+    L.push(...checksumResultLines(idx.computedChecksum, idx.checksumOk, trailingHashWhat(idx.hashLength)));
   }
   L.push('');
   return L.join('\n');
