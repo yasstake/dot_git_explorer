@@ -5,6 +5,7 @@
 // Format reference: https://git-scm.com/docs/index-format
 
 import { T, tr } from './i18n';
+import { checksumResultLines, trailingHashWhat } from './checksum';
 import { createHash } from 'crypto';
 import { Ewah, ewahLines, parseEwah, setBits } from './ewah';
 
@@ -553,13 +554,11 @@ export function formatIndex(idx: GitIndex): string {
 
   L.push(T`## 4. Checksum  ${at(idx.fileSize - idx.hashLength)}, ${idx.hashLength} bytes`);
   L.push(T`stored       ${idx.checksum}`);
-  L.push(T`computed     ${idx.computedChecksum}  (${idx.hashLength === 32 ? T`SHA-256` : T`SHA-1`} of all preceding bytes)`);
-  if (idx.checksumOk) {
-    L.push(T`result       OK`);
-  } else if (/^0+$/.test(idx.checksum)) {
+  if (!idx.checksumOk && /^0+$/.test(idx.checksum)) {
+    L.push(T`computed     ${idx.computedChecksum}  (${trailingHashWhat(idx.hashLength)})`);
     L.push(T`result       not stored (all zeros; index.skipHash is probably enabled)`);
   } else {
-    L.push(T`result       MISMATCH`);
+    L.push(...checksumResultLines(idx.computedChecksum, idx.checksumOk, trailingHashWhat(idx.hashLength)));
   }
   L.push('');
   return L.join('\n');

@@ -7,6 +7,7 @@
 // and whose object id is the SHA-1 (or SHA-256) of that decompressed content.
 
 import { T, tr } from './i18n';
+import { checksumResultLines } from './checksum';
 import { createHash } from 'crypto';
 import * as zlib from 'zlib';
 import { parseSignature } from './objects';
@@ -429,8 +430,7 @@ export function formatZlibLines(z: ZlibLayout, section: string, resultName: stri
   L.push('');
   L.push(T`### ${section}.3 adler-32 checksum  @${hex(z.adlerOffset, 8)}, 4 bytes`);
   L.push(T`stored       ${hex(z.adlerStored, 8)}`);
-  L.push(T`computed     ${hex(z.adlerComputed, 8)}  (of the decompressed content)`);
-  L.push(T`result       ${adlerOk ? T`OK` : T`MISMATCH`}`);
+  L.push(...checksumResultLines(hex(z.adlerComputed, 8), adlerOk, T`adler-32 of the decompressed content`));
   L.push('');
   return L;
 }

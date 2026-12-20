@@ -4,6 +4,7 @@
 // Format reference: https://git-scm.com/docs/bitmap-format
 
 import { T } from './i18n';
+import { checksumResultLines, trailingHashWhat } from './checksum';
 import { createHash } from 'crypto';
 import { bitCount, Ewah, ewahLines, parseEwah, setBits, xorBits } from './ewah';
 import { hex, hexdumpLines } from './looseObjectFile';
@@ -264,8 +265,7 @@ export function formatBitmap(b: BitmapFile, opts: FormatBitmapOptions = {}): str
   }
   L.push(T`## Checksum  ${at(b.checksumOffset)}, ${b.hashLength} bytes`);
   L.push(T`stored       ${b.checksum}`);
-  L.push(T`computed     ${b.computedChecksum}  (${b.hashLength === 32 ? T`SHA-256` : T`SHA-1`} of all preceding bytes)`);
-  L.push(T`result       ${b.checksumOk ? T`OK` : T`MISMATCH`}`);
+  L.push(...checksumResultLines(b.computedChecksum, b.checksumOk, trailingHashWhat(b.hashLength)));
   L.push('');
   L.push('');
 
