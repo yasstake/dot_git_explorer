@@ -66,6 +66,24 @@ The `.git` directory as a tree, folders first.
   button (↻) on the view title refreshes it by hand.
 - Symbolic refs such as `HEAD` show where they point, like `→ refs/heads/main`.
 
+### Snapshot button: see what a command touched
+
+The record button (●, **Take Snapshot**) on the **.git** view title records the state of every
+file under `.git`. Run any git command afterwards and the tree shows what it changed:
+
+| Mark | Meaning |
+| --- | --- |
+| `A` (green) | File added after the snapshot |
+| `M` (yellow) | File changed after the snapshot |
+| `•` | Folder holding added or changed files |
+| `D` | Folder from which files were removed |
+
+- The line at the top of the view counts added / changed / removed files.
+- The list button (**List Changes Since Snapshot**) shows every change, removed files included.
+- The stop button (**Clear Snapshot**) clears the marks. Take a new snapshot before the next command.
+- A file counts as changed when its size, modification time or inode differs. Git rewrites files
+  through a `.lock` file, so even a rewrite with the same content can show as changed.
+
 ### The Git objects (inside files) view: hierarchies read from inside files
 
 The `.git` view shows only real files. Hierarchies built from the *contents* of files are kept in this second view.
@@ -196,6 +214,9 @@ The integrated terminal (`` Ctrl+` ``) lets you see the terminal and the tree si
 The results below were checked with git 2.43. Object ids are computed from content, author and
 time, so apart from the blob, your ids will differ. Details (such as whether a `.rev` file is
 written) can vary between git versions.
+
+Tip: press the **Take Snapshot** button before each step, and the files the command wrote are
+coloured in the tree. Clear it and take a new one before the next step.
 
 ### Setup
 
