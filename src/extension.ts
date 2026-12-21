@@ -17,7 +17,7 @@ import { Repositories } from './repositories';
 import { copyViewAsMarkdown, ExpansionTracker } from './copyViewMarkdown';
 import { T } from './git/i18n';
 import {
-  BITMAP_SCHEME, ObjectLinkProvider, OPEN_LINK_COMMAND, PACK_ENTRY_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PackViewProvider, REV_SCHEME,
+  BITMAP_SCHEME, ObjectLinkProvider, PACK_ENTRY_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PackViewProvider, REV_SCHEME,
 } from './packView';
 
 /** Display language from the setting: auto follows the VS Code display language. */
@@ -148,6 +148,11 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
   const refView = new RefViewProvider();
   const stateView = new StateViewProvider();
 
+  // Links followed in decoded views ("from to"). VS Code opens them; when the editor changes that way,
+  // the file is selected in the .git view. Kept, because a second click on a link is not reported again.
+  const followed = new Set<string>();
+  let activeView = vscode.window.activeTextEditor?.document.uri.toString();
+
   context.subscriptions.push(
     repos,
     repos.onDidChange(() => {
@@ -215,8 +220,25 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     ...registerView(BITMAP_SCHEME, packView),
     vscode.languages.registerDocumentLinkProvider(
       ObjectLinkProvider.schemes.map((scheme) => ({ scheme })),
-      new ObjectLinkProvider(),
+      new ObjectLinkProvider((source, destination) => {
+        const to = destination.toString();
+        if (activeView === to) {
+          void selectFileOfView(destination); // a link to the view it is in: no editor change will follow
+          return;
+        }
+        followed.add(`${source.toString()} ${to}`);
+      }),
     ),
+    vscode.window.onDidChangeActiveTextEditor((editor) => {
+      if (!editor) {
+        return; // between two editors, or a tab without text
+      }
+      const from = activeView;
+      activeView = editor.document.uri.toString();
+      if (followed.has(`${from} ${activeView}`)) {
+        void selectFileOfView(editor.document.uri);
+      }
+    }),
     vscode.commands.registerCommand('dotGitExplorer.openRaw', (node: GitNode) =>
       vscode.commands.executeCommand('vscode.open', vscode.Uri.file(node.fullPath)),
     ),
@@ -224,7 +246,6 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     objectsProvider,
     objectsView,
     vscode.commands.registerCommand('dotGitExplorer.followLink', (node: GitNode) => followLink(node)),
-    vscode.commands.registerCommand(OPEN_LINK_COMMAND, (target: string) => openViewLink(vscode.Uri.parse(target, true))),
     filesExpansion.watch(view),
     objectsExpansion.watch(objectsView),
     ...([false, true] as const).flatMap((all) => {
@@ -310,15 +331,13 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     }
   }
 
-  /** A link in a decoded view: open its target, and select the file it comes from in the .git view. */
-  async function openViewLink(target: vscode.Uri): Promise<void> {
-    await vscode.commands.executeCommand('vscode.open', target);
+  /** Select the file a decoded view was made from. The keyboard focus stays in the editor, to go on reading. */
+  async function selectFileOfView(uri: vscode.Uri): Promise<void> {
     try {
-      // The keyboard focus stays in the editor, to go on reading.
-      await revealInGitView(vscode.Uri.file(target.path).fsPath, false, false, false);
+      await revealInGitView(vscode.Uri.file(uri.path).fsPath, false, false, false);
     } catch (err) {
       // The view is open; only the row could not be selected (e.g. the file was packed meanwhile).
-      console.warn(`Dot Git Explorer: cannot select ${target.path} in the .git view`, err);
+      console.warn(`Dot Git Explorer: cannot select ${uri.path} in the .git view`, err);
     }
   }
 

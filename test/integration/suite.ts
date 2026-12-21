@@ -74,11 +74,15 @@ export async function run(): Promise<void> {
   // A link in a decoded view (HEAD -> its commit) opens the target and selects its file in the .git view.
   const headUri = item.command!.arguments![0] as vscode.Uri;
   await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(headUri));
-  const links = await vscode.commands.executeCommand<vscode.DocumentLink[]>('vscode.executeLinkProvider', headUri);
-  const headText = vscode.window.activeTextEditor!.document;
-  const commitLink = links.find((l) => headText.getText(l.range) === commitOid)!;
-  assert.equal(commitLink.target?.scheme, 'command');
-  await vscode.commands.executeCommand(commitLink.target!.path, ...JSON.parse(commitLink.target!.query));
+  // (executeLinkProvider resolves the links, as a click does; VS Code then opens the target.)
+  const links = await vscode.commands.executeCommand<vscode.DocumentLink[]>('vscode.executeLinkProvider', headUri, 1000);
+  const headDoc = vscode.window.activeTextEditor!.document;
+  const commitLink = links.find((l) => headDoc.getText(l.range) === commitOid)!;
+  assert.equal(commitLink.target?.scheme, 'dotgit-object');
+  await vscode.commands.executeCommand('vscode.open', commitLink.target, vscode.ViewColumn.Beside);
+  for (let i = 0; i < 50 && api.view.selection[0]?.fullPath !== objNode.fullPath; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 100)); // selected after the editor has changed
+  }
   assert.match(vscode.window.activeTextEditor?.document.getText() ?? '', /type         commit/);
   assert.deepEqual(api.view.selection.map((n) => n.fullPath), [objNode.fullPath]);
 
