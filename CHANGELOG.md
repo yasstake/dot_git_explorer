@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.0.9
 
 - Working directory: changes are now detected like the files in `.git`: the snapshot button marks
   files added (`A`) or changed (`M`) in the working directory after it, folders holding changes get
