@@ -28,7 +28,8 @@ understanding what each command really does.
 - **Two views in the Explorer sidebar**: `.git` (the real files and folders) and
   **Git objects (inside files)** (index entries → blobs, refs → commits → trees → blobs, and the
   objects stored in each packfile). Right-click an item in Git objects → **Reveal in .git View**
-  to jump to the file that stores it.
+  to jump to the file that stores it. The **…** menu of each view copies the view as Markdown
+  (as shown, or everything expanded).
 - **Decoded views for almost every file git writes**: loose objects (zlib, header, body),
   `.pack` / `.idx` / `.rev` / `.bitmap` / `.mtimes`, `multi-pack-index`, `commit-graph`,
   `index` (v2–v4 with extensions), `HEAD` and refs, `packed-refs`, reflogs, `config`, hooks,
@@ -190,6 +191,7 @@ git のコマンドは、結局のところ `.git` の中のファイルを読�
 - **エクスプローラーに 2 つのビュー**：`.git`（実在するファイルとフォルダー）と、
   **Git objects（ファイルの中身）**（index のエントリ → blob、ref → コミット → ツリー → blob、各パックファイルに格納されたオブジェクト）。
   Git objects の項目を右クリック →「.git ビューで表示」で、それを保存しているファイルへジャンプできます。
+  各ビューの **…** メニューから、ビューを Markdown でコピーできます（表示どおり／すべて展開）。
 - **git が書き込むほぼすべてのファイルをデコード**：ルーズオブジェクト（zlib・ヘッダー・本体）、
   `.pack` / `.idx` / `.rev` / `.bitmap` / `.mtimes`、`multi-pack-index`、`commit-graph`、
   `index`（v2〜v4 と拡張）、`HEAD` と ref、`packed-refs`、reflog、`config`、フック、

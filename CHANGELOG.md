@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.10
+
+- `.git` and Git objects views: the **…** menu of the title bar has **Copy as Markdown (as shown)**
+  and **Copy as Markdown (everything expanded)**, which put the view on the clipboard as a nested
+  Markdown list (label, description, snapshot marks). "Everything expanded" lists the insides of
+  each git object once (repeats say *contents listed above*) and stops at 5,000 rows.
+
 ## 0.0.9
 
 - Working directory: changes are now detected like the files in `.git`: the snapshot button marks
