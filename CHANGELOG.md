@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.0.8
 
 - Git objects view: right-click an item → **Reveal in .git View** selects the file that stores it
   in the `.git` view (loose object file, `.pack`, ref file or `packed-refs`, `index`, ...).
