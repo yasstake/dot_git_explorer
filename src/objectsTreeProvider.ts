@@ -2,6 +2,7 @@ import { T } from './git/i18n';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { objectTypeIcon } from './objectIcons';
 import type { Repositories } from './repositories';
 import { hashLengthFor } from './gitDir';
 import { listPacks, PackReader } from './git/packFile';
@@ -183,9 +184,8 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
     item.description = `${type} ${o.oid.slice(0, 12)}${o.summary ? `  ${o.summary}` : ''}${o.uri ? '' : T`  (not found)`}`;
     item.tooltip = [`${type} ${o.oid}`, ...(o.mode ? [`mode ${o.mode}`] : []), ...(o.summary ? [o.summary] : [])].join('\n');
     // Not folder / file icons: these are objects, not entries of a directory.
-    item.iconPath = new vscode.ThemeIcon(
-      type === 'commit' ? 'git-commit' : type === 'tree' ? 'list-tree' : type === 'tag' ? 'tag'
-        : type.startsWith('commit') ? 'repo' : 'symbol-string');
+    // A tree entry with mode 160000 (submodule commit) has type "commit (submodule)".
+    item.iconPath = type.startsWith('commit ') ? new vscode.ThemeIcon('repo') : objectTypeIcon(type);
     item.contextValue = 'gitObject.object';
     if (o.uri) {
       item.command = { command: 'vscode.open', title: 'Open Object', arguments: [o.uri, { preview: true }] };
@@ -233,9 +233,7 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
       T`stored data ${e.size} bytes, ${e.inPack} bytes in the pack`,
       ...(base ? [T`base ${base}`] : []),
     ].join('\n');
-    item.iconPath = new vscode.ThemeIcon(
-      isDelta ? 'diff' : e.typeName === 'commit' ? 'git-commit' : e.typeName === 'tree' ? 'list-tree'
-        : e.typeName === 'tag' ? 'tag' : 'symbol-string');
+    item.iconPath = isDelta ? new vscode.ThemeIcon('diff') : objectTypeIcon(e.typeName);
     item.contextValue = 'gitObject.packEntry';
     item.command = {
       command: 'vscode.open',

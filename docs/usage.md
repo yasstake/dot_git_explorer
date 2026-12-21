@@ -89,7 +89,9 @@ file containing `gitdir: …`) and submodules work too.
 The `.git` directory as a tree, folders first.
 
 - Well-known entries have a short hint next to them (for example `refs/heads` → local branches).
-- Binary files such as `index`, loose objects and packfiles have a binary icon.
+- Loose objects (`objects/xx/…`) have an icon for their object type, which is also shown in front of
+  the hint: commit, tree, blob or tag. The **Git objects** view uses the same icons.
+- Other binary files such as `index` and packfiles have their own icons.
 - **Click a file to open its decoded view** (section 4).
 - The tree refreshes by itself when files are created or deleted under `.git`. The **Refresh**
   button (↻) on the view title refreshes it by hand.

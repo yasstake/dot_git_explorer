@@ -14,6 +14,8 @@ import { ReflogViewProvider } from './reflogView';
 import { RefViewProvider } from './refView';
 import { stateFileSpec, StateKind } from './git/stateFiles';
 import { StateViewProvider } from './stateView';
+import { readLooseObjectType } from './git/objects';
+import { objectTypeIcon } from './objectIcons';
 
 const STATE_ICONS: Partial<Record<StateKind, string>> = {
   config: 'settings-gear', description: 'note', exclude: 'eye-closed', attributes: 'symbol-property', sparse: 'filter',
@@ -34,6 +36,8 @@ export class GitNode {
     readonly rootLabel?: string,
     /** Set when the file is a link (symbolic link, symbolic ref, or a stored path). */
     readonly link?: FileLink,
+    /** For loose objects: the type read from the object header (commit, tree, blob, tag). */
+    readonly objectType?: string,
   ) {}
 
   get relPath(): string {
@@ -111,7 +115,10 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
           title: 'Open Decoded Object',
           arguments: [ObjectViewProvider.uriFor(node.fullPath, node.gitDir), { preview: true }],
         };
-        item.iconPath = new vscode.ThemeIcon('symbol-object');
+        item.iconPath = objectTypeIcon(node.objectType);
+        if (node.objectType) {
+          item.description = `${node.objectType} · ${item.description}`;
+        }
         item.contextValue = 'gitEntry.file.object';
       } else if (isPackIndex(node.relPath) || isPackFile(node.relPath)) {
         const isIdx = isPackIndex(node.relPath);
@@ -258,7 +265,11 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
         // A symbolic link to a folder is shown as a link, not expanded: its files are not in this folder.
         out.push(new GitNode(e.fullPath, nested ? e.fullPath : node.gitDir, e.isDirectory && !e.isSymlink, undefined, link));
       }
-      return out;
+      // Loose objects get an icon for their type, read from the start of each file.
+      return Promise.all(out.map(async (n) => !n.isDirectory && !n.link && isLooseObject(n.relPath)
+        ? new GitNode(n.fullPath, n.gitDir, false, undefined, undefined,
+          await readLooseObjectType(n.fullPath).catch(() => undefined))
+        : n));
     } catch (err) {
       vscode.window.showWarningMessage(`Dot Git Explorer: cannot read ${node.fullPath}: ${String(err)}`);
       return [];

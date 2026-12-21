@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Object icons by type: in the `.git` view each loose object under `objects/xx/` shows a commit,
+  tree, blob or tag icon (and the type in front of its hint), read from the object header. The
+  Git objects view and pack entries use the same icons and colors.
+
 ## 0.0.4
 
 - Checksums: when the value the viewer computes equals the stored one, only `result OK` is shown

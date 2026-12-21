@@ -7,7 +7,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
-import { readObject, readLooseObject, oidFromLoosePath, looseObjectPath, CommitObject, TreeObject, BlobObject, TagObject } from '../src/git/objects';
+import { readObject, readLooseObject, readLooseObjectType, oidFromLoosePath, looseObjectPath, CommitObject, TreeObject, BlobObject, TagObject } from '../src/git/objects';
 import { listRefs, buildRefLabels, parsePackedRefs } from '../src/git/refs';
 import { formatObject } from '../src/git/format';
 
@@ -137,4 +137,24 @@ test('formatObject shows labels on commits', async () => {
   const out = formatObject(await readObject(gitDir, oid), { labels: buildRefLabels(await listRefs(gitDir)) });
   assert.match(out, /^commit [0-9a-f]{40}  \(.*HEAD -> main/);
   assert.match(out, /author    Tester <t@example.com>  2023-11-15 07:13:20 \+0900/);
+});
+
+test('readLooseObjectType reads only the header type', async () => {
+  const big = path.join(repo, 'big.bin');
+  // Bytes that compress badly: a large first deflate block exercises the partial-inflate path.
+  fs.writeFileSync(big, Buffer.from(Array.from({ length: 200000 }, (_, i) => (i * 2654435761) >>> 24)));
+  const bigOid = git('hash-object', '-w', 'big.bin');
+  const cases: [string, string][] = [
+    [git('rev-parse', 'HEAD'), 'commit'],
+    [git('rev-parse', 'HEAD^{tree}'), 'tree'],
+    [git('rev-parse', 'HEAD:hello.txt'), 'blob'],
+    [git('rev-parse', 'v1'), 'tag'],
+    [bigOid, 'blob'],
+  ];
+  for (const [oid, type] of cases) {
+    assert.equal(await readLooseObjectType(looseObjectPath(gitDir, oid)), type, oid);
+  }
+  const bad = path.join(repo, 'not-an-object');
+  fs.writeFileSync(bad, 'plain text');
+  assert.equal(await readLooseObjectType(bad), undefined);
 });
