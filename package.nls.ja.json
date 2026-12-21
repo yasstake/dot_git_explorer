@@ -20,5 +20,6 @@
   "view.welcome.objects": "上の .git ビューがリポジトリを見つけると表示されます。",
   "command.addRepository": "リポジトリのフォルダーを選ぶ…",
   "command.removeRepository": "選んだリポジトリのフォルダーを表示しない",
-  "command.show": ".git ビューを表示"
+  "command.show": ".git ビューを表示",
+  "command.revealInDotGitView": ".git ビューで表示"
 }

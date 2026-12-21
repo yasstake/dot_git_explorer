@@ -20,5 +20,6 @@
   "view.welcome.objects": "Shown when the .git view above finds a repository.",
   "command.addRepository": "Choose a Repository Folder…",
   "command.removeRepository": "Stop Showing a Chosen Repository Folder",
-  "command.show": "Show the .git View"
+  "command.show": "Show the .git View",
+  "command.revealInDotGitView": "Reveal in .git View"
 }

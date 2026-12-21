@@ -1287,4 +1287,6 @@ export const JA: Record<string, string> = {
   "type changed, not in the index yet": "種類が変わった（まだ index にない）",
   "deleted from the working tree": "作業ディレクトリから削除",
   "intent to add (git add -N)": "追加予定（git add -N）",
+  "Dot Git Explorer: no file in .git holds this item.": "Dot Git Explorer: この項目を保存している .git 内のファイルはありません。",
+  "Dot Git Explorer: {0} is not in a .git shown in the .git view.": "Dot Git Explorer: {0} は .git ビューに表示中の .git の中にありません。",
 };
