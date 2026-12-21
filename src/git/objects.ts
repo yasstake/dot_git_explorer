@@ -123,6 +123,38 @@ export function decodeLooseObject(compressed: Buffer): RawObject {
   return { type: m[1] as ObjectType, size, body };
 }
 
+/**
+ * Read only the type from a loose object file ("<type> <size>\0" at the start of the inflated
+ * data), inflating as little as possible. Returns undefined if the file is not a valid object.
+ */
+export async function readLooseObjectType(filePath: string): Promise<ObjectType | undefined> {
+  const fh = await fs.promises.open(filePath, 'r');
+  try {
+    for (const want of [512, Infinity]) {
+      const size = want === Infinity ? (await fh.stat()).size : want;
+      const buf = Buffer.alloc(size);
+      const { bytesRead } = await fh.read(buf, 0, size, 0);
+      let data: Buffer;
+      try {
+        // Z_SYNC_FLUSH: return what can be inflated so far instead of failing on a cut-off stream.
+        data = zlib.inflateSync(buf.subarray(0, bytesRead), { finishFlush: zlib.constants.Z_SYNC_FLUSH });
+      } catch {
+        return undefined;
+      }
+      const m = /^(commit|tree|blob|tag) \d+\0/.exec(data.subarray(0, 32).toString('latin1'));
+      if (m) {
+        return m[1] as ObjectType;
+      }
+      if (bytesRead < size || data.length >= 32) {
+        return undefined;
+      }
+    }
+    return undefined;
+  } finally {
+    await fh.close();
+  }
+}
+
 export async function readLooseObject(gitDir: string, oid: string): Promise<RawObject> {
   const compressed = await fs.promises.readFile(looseObjectPath(gitDir, oid));
   return decodeLooseObject(compressed);
