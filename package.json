@@ -7,7 +7,7 @@
     "color": "#242933",
     "theme": "dark"
   },
-  "version": "0.0.7",
+  "version": "0.0.8",
   "publisher": "yasstake",
   "license": "MIT",
   "pricing": "Free",
@@ -147,6 +147,11 @@
         "command": "dotGitExplorer.show",
         "title": "%command.show%",
         "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.revealInDotGitView",
+        "title": "%command.revealInDotGitView%",
+        "category": "Dot Git Explorer"
       }
     ],
     "menus": {
@@ -202,6 +207,10 @@
         {
           "command": "dotGitExplorer.openDecoded",
           "when": "view == dotGitExplorer && viewItem == gitEntry.file.text.link"
+        },
+        {
+          "command": "dotGitExplorer.revealInDotGitView",
+          "when": "view == dotGitObjects && viewItem =~ /^gitObject\\.(repo|index|refs|packs|ref|pack|packEntry|object)$/"
         }
       ],
       "commandPalette": [
@@ -236,6 +245,10 @@
         {
           "command": "dotGitExplorer.showSnapshotChanges",
           "when": "dotGitExplorer.tracking"
+        },
+        {
+          "command": "dotGitExplorer.revealInDotGitView",
+          "when": "false"
         }
       ]
     },

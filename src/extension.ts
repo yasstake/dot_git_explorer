@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { GitNode, GitTreeProvider } from './gitTreeProvider';
-import { ObjectsTreeProvider } from './objectsTreeProvider';
+import { fileOfNode, ObjectsNode, ObjectsTreeProvider } from './objectsTreeProvider';
 import { COMMIT_GRAPH_SCHEME, GraphViewProvider, MIDX_SCHEME } from './graphView';
 import { INDEX_SCHEME, IndexViewProvider } from './indexView';
 import { REFLOG_SCHEME, ReflogViewProvider } from './reflogView';
@@ -212,6 +212,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     objectsProvider,
     objectsView,
     vscode.commands.registerCommand('dotGitExplorer.followLink', (node: GitNode) => followLink(node)),
+    vscode.commands.registerCommand('dotGitExplorer.revealInDotGitView', (node: ObjectsNode) => revealObjectsNode(node)),
     vscode.commands.registerCommand('dotGitExplorer.openDecoded', (node: GitNode) => {
       const cmd = provider.decodedCommand(node);
       return cmd && vscode.commands.executeCommand(cmd.command, ...(cmd.arguments ?? []));
@@ -258,27 +259,61 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
       return;
     }
     const isDir = await fs.promises.stat(target).then((st) => st.isDirectory(), () => false);
-    for (const gitDir of await provider.getGitDirs()) {
-      const rel = path.relative(gitDir, target);
-      if (!rel.startsWith('..') && !path.isAbsolute(rel)) {
-        const t = rel === '' ? (await provider.getChildren()).find((r) => r.gitDir === gitDir) : new GitNode(target, gitDir, isDir);
-        if (t) {
-          await view.reveal(t, { select: true, focus: true, expand: isDir });
-          if (!isDir) {
-            const cmd = provider.getTreeItem(t).command;
-            if (cmd) {
-              await vscode.commands.executeCommand(cmd.command, ...(cmd.arguments ?? []));
-            }
-          }
-          return;
+    const shown = await revealInGitView(target, isDir, isDir);
+    if (shown) {
+      if (!isDir) {
+        const cmd = provider.getTreeItem(shown).command;
+        if (cmd) {
+          await vscode.commands.executeCommand(cmd.command, ...(cmd.arguments ?? []));
         }
       }
+      return;
     }
     if (isDir) {
       // Outside every shown .git: let the OS file manager show the folder.
       await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(target));
     } else {
       await vscode.commands.executeCommand('vscode.open', vscode.Uri.file(target));
+    }
+  }
+
+  /**
+   * Select a file or folder in the .git view, expanding the folders above it.
+   * Returns its node, or undefined when it is not inside a shown .git.
+   */
+  async function revealInGitView(target: string, isDir: boolean, expand: boolean): Promise<GitNode | undefined> {
+    for (const gitDir of await provider.getGitDirs()) {
+      const rel = path.relative(gitDir, target);
+      if (rel.startsWith('..') || path.isAbsolute(rel)) {
+        continue;
+      }
+      if (rel === '') {
+        const root = (await provider.getChildren()).find((r) => r.gitDir === gitDir);
+        if (root) {
+          await view.reveal(root, { select: true, focus: true, expand });
+          return root;
+        }
+        // A single repository has no root row: its .git is the whole view.
+        await vscode.commands.executeCommand('dotGitExplorer.focus');
+        return new GitNode(gitDir, gitDir, true);
+      }
+      const t = new GitNode(target, gitDir, isDir);
+      await view.reveal(t, { select: true, focus: true, expand });
+      return t;
+    }
+    return undefined;
+  }
+
+  /** Git objects view → .git view: select the file that holds the clicked item. */
+  async function revealObjectsNode(node: ObjectsNode): Promise<void> {
+    const target = await fileOfNode(node);
+    if (!target) {
+      void vscode.window.showInformationMessage(T`Dot Git Explorer: no file in .git holds this item.`);
+      return;
+    }
+    const isDir = await fs.promises.stat(target).then((st) => st.isDirectory(), () => false);
+    if (!(await revealInGitView(target, isDir, false))) {
+      void vscode.window.showInformationMessage(T`Dot Git Explorer: ${target} is not in a .git shown in the .git view.`);
     }
   }
 

@@ -89,12 +89,14 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
         const item = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.Expanded);
         item.iconPath = new vscode.ThemeIcon('repo');
         item.description = node.gitDir;
+        item.contextValue = 'gitObject.repo';
         return item;
       }
       case 'index': {
         const item = new vscode.TreeItem(node.label,
           node.filePath ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None);
         item.id = `${node.gitDir}#index`;
+        item.contextValue = node.filePath ? 'gitObject.index' : 'gitObject.noIndex';
         const h = node.indexHealth;
         const problems = h ? indexProblems(h) : [];
         const broken = !!h && (!!h.unreadable || h.checksumMismatch || h.badExtensions.length > 0);
@@ -120,6 +122,7 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
         item.id = `${node.gitDir}#${node.kind}`;
         item.iconPath = new vscode.ThemeIcon(node.kind === 'refs' ? 'references' : 'package');
         item.description = node.description;
+        item.contextValue = `gitObject.${node.kind}`;
         item.tooltip = node.kind === 'refs'
           ? T`Every ref (loose files under refs/ and lines of packed-refs) and what it leads to: commit -> tree -> blobs.`
           : T`The objects stored inside each packfile, in file order.`;
@@ -132,9 +135,9 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
         item.description = node.description;
         item.tooltip = `${node.ref}${node.description ? `\n${node.description}` : ''}`;
         item.contextValue = 'gitObject.ref';
-        const loose = path.join(node.gitDir, ...node.ref!.split('/'));
-        const file = fs.existsSync(loose) ? loose : path.join(node.gitDir, 'packed-refs');
-        item.command = { command: 'vscode.open', title: 'Open Ref', arguments: [RefViewProvider.uriFor(file, node.gitDir), { preview: true }] };
+        item.command = {
+          command: 'vscode.open', title: 'Open Ref', arguments: [RefViewProvider.uriFor(refFilePath(node.gitDir, node.ref!), node.gitDir), { preview: true }],
+        };
         return item;
       }
       case 'pack': {
@@ -235,7 +238,8 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
       item.iconPath = new vscode.ThemeIcon((item.iconPath as vscode.ThemeIcon).id, new vscode.ThemeColor(ORANGE));
       item.tooltip += T`\nMerge conflict: this path has stages 1-3 until the conflict is resolved.`;
     }
-    item.contextValue = 'gitObject.object';
+    // An object that is not in the repository has no file to show in the .git view.
+    item.contextValue = o.uri ? 'gitObject.object' : 'gitObject.missingObject';
     if (o.uri) {
       item.command = { command: 'vscode.open', title: 'Open Object', arguments: [o.uri, { preview: true }] };
     }
@@ -310,6 +314,40 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
       }));
     } finally {
       reader?.close();
+    }
+  }
+}
+
+/** The file a ref is read from: its loose file, else packed-refs. */
+function refFilePath(gitDir: string, ref: string): string {
+  const loose = path.join(gitDir, ...ref.split('/'));
+  return fs.existsSync(loose) ? loose : path.join(gitDir, 'packed-refs');
+}
+
+/**
+ * The file or folder of .git that holds what a node of this view shows: the loose object file or the
+ * .pack holding an object, the ref file (or packed-refs), the index file, ...
+ * Undefined when there is none (an object not in the repository, no index file).
+ */
+export async function fileOfNode(node: ObjectsNode): Promise<string | undefined> {
+  switch (node.kind) {
+    case 'repo':
+      return node.gitDir;
+    case 'index':
+      return node.filePath;
+    case 'refs':
+      return path.join(node.gitDir, 'refs');
+    case 'packs':
+      return path.join(node.gitDir, 'objects', 'pack');
+    case 'ref':
+      return refFilePath(node.gitDir, node.ref!);
+    case 'pack':
+    case 'packEntry':
+      return node.packPath;
+    default: {
+      const o = node.objectNode!;
+      const loc = await locateObject(node.gitDir, o.oid, await hashLengthFor(node.gitDir), await listPacks(node.gitDir));
+      return !loc ? undefined : loc.kind === 'loose' ? loc.path : loc.packPath;
     }
   }
 }

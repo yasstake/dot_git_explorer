@@ -260,6 +260,12 @@ So you can go `HEAD` → `refs/heads/main` → commit → tree → blob with cli
 
 Links are shown as `→ target` and are not expanded (with a warning icon when the target is missing).
 
+### Context menu in the Git objects view
+
+| Menu item | What it does |
+| --- | --- |
+| **Reveal in .git View** | Selects, in the .git view, the file of `.git` that stores the item (expanding the folders above it): the `objects/xx/…` file of a loose object, the `.pack` holding a packed object or pack entry, the ref's file (`packed-refs` when there is no loose file), `index` for the index, and `refs/` / `objects/pack/` for the group rows. Not offered for objects that are not in the repository (such as a submodule commit) |
+
 ## 6. Display language
 
 The decoded views and tree descriptions can be shown in **English or 日本語 (Japanese)**.
