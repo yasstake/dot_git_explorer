@@ -6,9 +6,10 @@ import { objectTypeIcon } from './objectIcons';
 import type { Repositories } from './repositories';
 import { hashLengthFor } from './gitDir';
 import { listPacks, PackReader } from './git/packFile';
-import { ObjectLink, objectChildren } from './git/objectWalk';
+import { ObjectLink, indexTargets, objectChildren } from './git/objectWalk';
 import { listRefs, resolveRefChain } from './git/refs';
 import { describeObject, locateObject } from './git/store';
+import { IndexViewProvider } from './indexView';
 import { ObjectViewProvider } from './objectView';
 import { PackViewProvider } from './packView';
 import { RefViewProvider } from './refView';
@@ -40,7 +41,7 @@ export interface ObjectNodeInfo {
   key: string;
 }
 
-export type ObjectsNodeKind = 'repo' | 'refs' | 'packs' | 'ref' | 'pack' | 'packEntry' | 'object';
+export type ObjectsNodeKind = 'repo' | 'index' | 'refs' | 'packs' | 'ref' | 'pack' | 'packEntry' | 'object';
 
 /**
  * A node of the "Git objects" view. Nothing here is a file or folder of its own: these are
@@ -57,6 +58,8 @@ export class ObjectsNode {
     readonly packEntry?: PackEntryInfo,
     readonly objectNode?: ObjectNodeInfo,
     readonly description?: string,
+    /** index: path of the index file, when it exists. */
+    readonly filePath?: string,
   ) {}
 }
 
@@ -80,6 +83,20 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
         const item = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.Expanded);
         item.iconPath = new vscode.ThemeIcon('repo');
         item.description = node.gitDir;
+        return item;
+      }
+      case 'index': {
+        const item = new vscode.TreeItem(node.label,
+          node.filePath ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None);
+        item.id = `${node.gitDir}#index`;
+        item.iconPath = new vscode.ThemeIcon('checklist');
+        item.description = node.description;
+        item.tooltip = T`The index (staging area, .git/index): the cache tree root (TREE extension) and every entry, each linked to the object it records. Click to open the decoded index.`;
+        if (node.filePath) {
+          item.command = {
+            command: 'vscode.open', title: 'Open Decoded Index', arguments: [IndexViewProvider.uriFor(node.filePath, node.gitDir), { preview: true }],
+          };
+        }
         return item;
       }
       case 'refs':
@@ -132,6 +149,10 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
       switch (node.kind) {
         case 'repo':
           return this.groups(node.gitDir);
+        case 'index': {
+          const links = await indexTargets(node.gitDir, await hashLengthFor(node.gitDir));
+          return links ? this.toObjectNodes(node.gitDir, links, `${node.gitDir}#index`, false) : [];
+        }
         case 'refs':
           return this.listRefNodes(node.gitDir);
         case 'packs':
@@ -159,7 +180,11 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
 
   private async groups(gitDir: string): Promise<ObjectsNode[]> {
     const packs = await listPacks(gitDir);
+    const indexPath = path.join(gitDir, 'index');
+    const indexEntries = await indexEntryCount(indexPath);
     return [
+      new ObjectsNode('index', gitDir, T`Index (staging area) → blobs`, undefined, undefined, undefined, undefined,
+        indexEntries === undefined ? T`(no index file)` : T`${indexEntries} entries`, indexEntries === undefined ? undefined : indexPath),
       new ObjectsNode('refs', gitDir, T`Refs → commits → trees → blobs`),
       new ObjectsNode('packs', gitDir, T`Objects inside packfiles`, undefined, undefined, undefined, undefined, T`${packs.length} pack(s)`),
     ];
@@ -201,17 +226,18 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
     for (const l of links) {
       const loc = await locateObject(gitDir, l.oid, hashLength, packs);
       let type = l.typeHint;
-      let summary: string | undefined;
+      let summary = l.cacheTree ? T`cache tree root (TREE extension)` : l.stage ? stageLabel(l.stage) : undefined;
       if (loc && (describe || !type || type === 'commit' || type === 'tag')) {
         const d = await describeObject(gitDir, l.oid, hashLength, packs).catch(() => ({} as { type?: string; summary?: string }));
         type = d.type ?? type;
-        summary = d.summary;
+        summary = d.summary ?? summary;
       }
       const uri = !loc ? undefined : loc.kind === 'loose'
         ? ObjectViewProvider.uriFor(loc.path, gitDir)
         : PackViewProvider.entryUri(loc.packPath, loc.offset, gitDir);
       out.push(new ObjectsNode('object', gitDir, l.name, undefined, undefined, undefined, {
-        oid: l.oid, name: l.name, type, summary, mode: l.mode, uri, key: `${parentKey}/${l.name}@${l.oid}`,
+        oid: l.oid, name: l.name, type, summary, mode: l.mode, uri,
+        key: `${parentKey}/${l.name}@${l.oid}${l.stage ? `:${l.stage}` : ''}${l.cacheTree ? '#TREE' : ''}`,
       }));
     }
     return out;
@@ -261,5 +287,29 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
     } finally {
       reader?.close();
     }
+  }
+}
+
+function stageLabel(stage: number): string {
+  switch (stage) {
+    case 1: return T`stage 1 (base)`;
+    case 2: return T`stage 2 (ours)`;
+    case 3: return T`stage 3 (theirs)`;
+    default: return T`stage ${stage}`;
+  }
+}
+
+/** Entry count from the 12-byte index header, or undefined when there is no readable index. */
+async function indexEntryCount(indexPath: string): Promise<number | undefined> {
+  let fh: fs.promises.FileHandle | undefined;
+  try {
+    fh = await fs.promises.open(indexPath, 'r');
+    const head = Buffer.alloc(12);
+    const { bytesRead } = await fh.read(head, 0, 12, 0);
+    return bytesRead === 12 && head.toString('latin1', 0, 4) === 'DIRC' ? head.readUInt32BE(8) : undefined;
+  } catch {
+    return undefined;
+  } finally {
+    await fh?.close();
   }
 }

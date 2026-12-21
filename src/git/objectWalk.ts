@@ -3,6 +3,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { parseIndex } from './indexFile';
 import { parseCommit, parseTag, parseTree } from './objects';
 import { parseRefFile } from './refFile';
 import { resolveRefChain } from './refs';
@@ -16,6 +17,42 @@ export interface ObjectLink {
   typeHint?: string;
   /** Tree entry mode, for display. */
   mode?: string;
+  /** Index entries only: merge stage (0 normal, 1 base, 2 ours, 3 theirs). */
+  stage?: number;
+  /** Index only: the link comes from the TREE (cache tree) extension, not from an entry. */
+  cacheTree?: boolean;
+}
+
+/** Object type implied by the mode bits of an index entry. */
+export function indexModeType(mode: number): string {
+  switch (mode >>> 12) {
+    case 0o16: return 'commit (submodule)';
+    case 0o04: return 'tree'; // sparse directory entry (sparse index)
+    default: return 'blob'; // regular file (0o10) or symlink (0o12)
+  }
+}
+
+/**
+ * Objects the index (staging area) points to: the root of the TREE extension (when it is valid),
+ * then one link per entry in file order. Undefined when there is no index file.
+ */
+export async function indexTargets(gitDir: string, hashLength = 20): Promise<ObjectLink[] | undefined> {
+  const buf = await fs.promises.readFile(path.join(gitDir, 'index')).catch(() => undefined);
+  if (!buf) {
+    return undefined;
+  }
+  const idx = parseIndex(buf, hashLength);
+  const links: ObjectLink[] = [];
+  const root = idx.extensions.find((x) => x.signature === 'TREE')?.tree?.[0];
+  if (root?.oid && root.path === '') {
+    links.push({ name: 'TREE', oid: root.oid, typeHint: 'tree', cacheTree: true });
+  }
+  for (const e of idx.entries) {
+    links.push({
+      name: e.path, oid: e.oid, typeHint: indexModeType(e.mode), mode: e.mode.toString(8).padStart(6, '0'), stage: e.stage,
+    });
+  }
+  return links;
 }
 
 /** Objects a ref file leads to: one for HEAD / refs/..., one per line for packed-refs and FETCH_HEAD. */

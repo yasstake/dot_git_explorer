@@ -119,6 +119,10 @@ file under `.git`. Run any git command afterwards and the tree shows what it cha
 
 The `.git` view shows only real files. Hierarchies built from the *contents* of files are kept in this second view.
 
+- **Index (staging area) → blobs**: the contents of `.git/index` next to the objects. Click it to
+  open the decoded index; expand it to see the root tree of the cache tree (TREE extension, only
+  while it is valid) and every entry in file order (path, `blob <id>`, and `stage 1/2/3` during a
+  merge conflict). Each entry is a link to the object it records, so a click opens that blob.
 - **Refs → commits → trees → blobs**: every ref, loose or packed. Expand to walk
   ref → commit → tree / parents → sub-trees → blobs; annotated tags lead to their target.
 - **Objects inside packfiles**: each packfile → the objects stored in it, in file order.

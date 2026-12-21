@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.0.5
 
+- Git objects view: a new **Index (staging area) → blobs** group, next to the refs and packfile
+  groups. Clicking it opens the decoded `index`; expanding it lists the cache tree root (TREE
+  extension) and every entry (path, object id, merge stage), each a link to the object it records.
 - Object icons by type: in the `.git` view each loose object under `objects/xx/` shows a commit,
   tree, blob or tag icon (and the type in front of its hint), read from the object header. The
   Git objects view and pack entries use the same icons and colors.

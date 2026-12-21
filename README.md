@@ -26,8 +26,8 @@ understanding what each command really does.
 ## Highlights
 
 - **Two views in the Explorer sidebar**: `.git` (the real files and folders) and
-  **Git objects (inside files)** (refs → commits → trees → blobs, and the objects stored in
-  each packfile).
+  **Git objects (inside files)** (index entries → blobs, refs → commits → trees → blobs, and the
+  objects stored in each packfile).
 - **Decoded views for almost every file git writes**: loose objects (zlib, header, body),
   `.pack` / `.idx` / `.rev` / `.bitmap` / `.mtimes`, `multi-pack-index`, `commit-graph`,
   `index` (v2–v4 with extensions), `HEAD` and refs, `packed-refs`, reflogs, `config`, hooks,
@@ -108,7 +108,8 @@ walkthrough (`git init` → `add` → `commit` → `branch` → `merge` → `gc`
   leads (`HEAD -> refs/heads/main -> <commit>`, with the commit's subject), then every stored
   line split into its fields. Ref names and object ids are links.
 - The **.git** tree shows only real files and folders. Hierarchies read from inside files are in a
-  second view, **Git objects (inside files)**: "Refs → commits → trees → blobs" (every loose and
+  second view, **Git objects (inside files)**: "Index (staging area) → blobs" (the cache tree root
+  and every index entry, each linked to its object), "Refs → commits → trees → blobs" (every loose and
   packed ref; expand to walk ref → commit → tree / parents → sub-trees → blobs, annotated tags →
   their target) and "Objects inside packfiles" (each pack → the objects stored in it, in file
   order). Clicking any object opens its decoded view, whether it is loose or packed.
@@ -183,7 +184,7 @@ git のコマンドは、結局のところ `.git` の中のファイルを読�
 ### 主な機能
 
 - **エクスプローラーに 2 つのビュー**：`.git`（実在するファイルとフォルダー）と、
-  **Git objects（ファイルの中身）**（ref → コミット → ツリー → blob、各パックファイルに格納されたオブジェクト）。
+  **Git objects（ファイルの中身）**（index のエントリ → blob、ref → コミット → ツリー → blob、各パックファイルに格納されたオブジェクト）。
 - **git が書き込むほぼすべてのファイルをデコード**：ルーズオブジェクト（zlib・ヘッダー・本体）、
   `.pack` / `.idx` / `.rev` / `.bitmap` / `.mtimes`、`multi-pack-index`、`commit-graph`、
   `index`（v2〜v4 と拡張）、`HEAD` と ref、`packed-refs`、reflog、`config`、フック、
