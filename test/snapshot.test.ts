@@ -5,7 +5,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
-import { diffSnapshots, marksFor, takeSnapshot } from '../src/snapshot';
+import { diffSnapshots, marksFor, takeSnapshot, takeWorktreeSnapshot } from '../src/snapshot';
 
 let tmp: string;
 let gitDir: string;
@@ -101,4 +101,21 @@ test('a file replaced with the same size and time still counts as changed', asyn
   fs.renameSync(lock, f);
   const s2 = await takeSnapshot(gitDir);
   assert.deepEqual(diffSnapshots(s1, s2).modified, ['description']);
+});
+
+test('working directory snapshot: edits, new and removed files, without .git and ignored folders', async () => {
+  fs.writeFileSync(path.join(tmp, '.gitignore'), 'node_modules/\n*.log\n');
+  fs.mkdirSync(path.join(tmp, 'node_modules', 'x'), { recursive: true });
+  fs.writeFileSync(path.join(tmp, 'gone.txt'), 'bye\n');
+  const s1 = await takeWorktreeSnapshot(tmp, gitDir);
+  assert.ok(s1.files.has('a.txt'));
+  assert.ok(![...s1.files.keys()].some((p) => p.startsWith('.git/') || p.startsWith('node_modules/')));
+  fs.writeFileSync(path.join(tmp, 'a.txt'), 'one two three\n');
+  fs.writeFileSync(path.join(tmp, 'new.txt'), 'new\n');
+  fs.writeFileSync(path.join(tmp, 'debug.log'), 'log\n'); // ignored file: still a file that appeared
+  fs.writeFileSync(path.join(tmp, 'node_modules', 'x', 'i.js'), '');
+  git('add', 'new.txt'); // changes only .git
+  fs.rmSync(path.join(tmp, 'gone.txt'));
+  const s2 = await takeWorktreeSnapshot(tmp, gitDir);
+  assert.deepEqual(diffSnapshots(s1, s2), { added: ['debug.log', 'new.txt'], modified: ['a.txt'], deleted: ['gone.txt'] });
 });

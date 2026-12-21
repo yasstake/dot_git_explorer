@@ -104,9 +104,18 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     }
     for (const workTree of await provider.getWorkTrees()) {
       const w = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(workTree), '**'));
-      w.onDidCreate(() => scheduleWorkUpdate(true));
-      w.onDidDelete(() => scheduleWorkUpdate(true));
-      w.onDidChange(() => scheduleWorkUpdate(false));
+      w.onDidCreate(() => {
+        scheduleWorkUpdate(true);
+        void tracker.update();
+      });
+      w.onDidDelete(() => {
+        scheduleWorkUpdate(true);
+        void tracker.update();
+      });
+      w.onDidChange(() => {
+        scheduleWorkUpdate(false);
+        void tracker.update();
+      });
       watchers.push(w);
     }
   };
@@ -165,7 +174,6 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     tracker,
     vscode.window.registerFileDecorationProvider(tracker),
     work,
-    vscode.window.registerFileDecorationProvider(work),
     work.onDidChange(() => provider.refresh()),
     { dispose: () => workTimer && clearTimeout(workTimer) },
     tracker.onDidChange(showTrackingMessage),
@@ -174,7 +182,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
       objectsProvider.refresh();
     }),
     vscode.commands.registerCommand('dotGitExplorer.startSnapshot', async () => {
-      await tracker.start(await provider.getGitDirs());
+      await tracker.start(await provider.getGitDirs(), await provider.getWorkTreeDirs());
     }),
     vscode.commands.registerCommand('dotGitExplorer.clearSnapshot', () => tracker.clear()),
     vscode.commands.registerCommand('dotGitExplorer.showSnapshotChanges', async () => {

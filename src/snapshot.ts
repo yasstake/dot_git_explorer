@@ -2,6 +2,7 @@
 // Pure (no vscode import) so it is tested with node:test.
 import * as fs from 'fs';
 import * as path from 'path';
+import { worktreeStatus } from './git/worktreeStatus';
 
 /** What is remembered about one file: enough to tell that it was rewritten. */
 export interface FileStamp {
@@ -34,7 +35,7 @@ export interface Mark {
 }
 
 /** Walk the git dir and stamp every file. Symbolic links are stamped themselves, not followed. */
-export async function takeSnapshot(gitDir: string): Promise<Snapshot> {
+export async function takeSnapshot(gitDir: string, skip?: (rel: string, name: string, isDir: boolean) => boolean): Promise<Snapshot> {
   const snap: Snapshot = { files: new Map(), dirs: new Set(['']) };
   const walk = async (dir: string, rel: string): Promise<void> => {
     let dirents: fs.Dirent[];
@@ -46,6 +47,9 @@ export async function takeSnapshot(gitDir: string): Promise<Snapshot> {
     await Promise.all(dirents.map(async (d) => {
       const full = path.join(dir, d.name);
       const r = rel ? `${rel}/${d.name}` : d.name;
+      if (skip?.(r, d.name, d.isDirectory())) {
+        return;
+      }
       if (d.isDirectory()) {
         snap.dirs.add(r);
         await walk(full, r);
@@ -128,4 +132,14 @@ export function marksFor(diff: SnapshotDiff, dirs: Set<string>): Map<string, Mar
     folder(home).deleted.push(home ? p.slice(home.length + 1) : p);
   }
   return marks;
+}
+
+/**
+ * Snapshot of a working tree: every file except those in `.git` folders and in folders that are
+ * ignored as a whole (such as node_modules), which git never looks into either.
+ */
+export async function takeWorktreeSnapshot(workTree: string, gitDir: string, hashLength = 20): Promise<Snapshot> {
+  const status = await worktreeStatus(workTree, gitDir, { hashLength }).catch(() => undefined);
+  const ignoredDirs = new Set([...(status?.files ?? [])].filter(([p, f]) => f.code === '!!' && p.endsWith('/')).map(([p]) => p.slice(0, -1)));
+  return takeSnapshot(workTree, (rel, name, isDir) => name === '.git' || (isDir && ignoredDirs.has(rel)));
 }

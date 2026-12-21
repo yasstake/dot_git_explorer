@@ -97,35 +97,22 @@ The `.git` directory as a tree, folders first.
   button (↻) on the view title refreshes it by hand.
 - Symbolic refs such as `HEAD` show where they point, like `→ refs/heads/main`.
 
-### Working directory: see what changed before git records it
+### Working directory: the checked-out files
 
 The first row of the `.git` view (under each repository when several are shown) is **Working
 directory**: the checked-out files that git compares with the index and HEAD. Expand it to browse
 them (the `.git` folder itself is not repeated there). Click a file to open it.
 
-Files are marked with the same two letters as `git status --short`: the left letter compares the
-index with HEAD, the right letter compares the working tree with the index. The badge shows the
-letters without the blank, so the color tells the two columns apart.
+Changes are detected the same way as for the files in `.git`: press the snapshot button, and files
+added (`A`) or changed (`M`) in the working directory afterwards are marked, with folders holding
+changes marked `•` (or `D` when files were removed from them). The list button shows the changes of
+`.git` and of the working directory together. Folders that are ignored as a whole (such as
+`node_modules/`) and `.git` folders are not watched.
 
-| Mark | Meaning |
-| --- | --- |
-| `M` (yellow) | changed on disk, not added to the index yet (` M`) |
-| `M` (staged color) | the index differs from HEAD: added with `git add`, not committed yet (`M `) |
-| `MM` | added, then changed again |
-| `A` (green) | new file in the index (`A `) |
-| `D` (red) | tracked file deleted from the working tree (` D`); it is still listed so you can see it |
-| `D` (staged color) | removed from the index with `git rm` (`D `) |
-| `??` | untracked: not in the index |
-| `!!` | ignored by `.gitignore`, `.git/info/exclude` or `core.excludesFile` (the tooltip names the pattern) |
-| `UU` etc. | merge conflict |
-| `•` | folder holding changes; the **Working directory** row also shows how many |
-
-- The marks update by themselves while you edit files or run git commands. The tooltip of a file
-  shows the object id recorded for it in the index and in HEAD.
-- The status is worked out by reading the files, `index` and HEAD only. Unlike `git status`, it never
-  rewrites `index`, so the `.git` view and snapshots are not disturbed. Content filters such as
-  `core.autocrlf` are not applied, so a file that only differs in line endings may show as changed.
-- Bare repositories have no working directory, so the row is not shown.
+Hover a file to see its `git status --short` code (left: index vs HEAD, right: working tree vs index),
+the object ids recorded for it in the index and in HEAD, and, for an ignored file, the pattern that
+ignores it. The status is worked out by reading the files, `index` and HEAD only: `index` is never
+rewritten. Bare repositories have no working directory, so the row is not shown.
 
 ### Snapshot button: see what a command touched
 
@@ -333,8 +320,9 @@ git add hello.txt
 | added | `objects/ce/013625030ba8dba906f756967f9e9ca394464a` | The blob of `hello.txt`. **`git add` already creates the object.** This id is the same for everyone |
 | added | `index` | The staging area: the entry `hello.txt` with the blob id above, file size, mtime and so on |
 
-Just writing the file (the `echo`) changes nothing in `.git`. In **Working directory**, `hello.txt`
-shows `??` (untracked) at that point, and `A` (new file in the index) after `git add`.
+Just writing the file (the `echo`) changes nothing in `.git`. With a snapshot taken before the `echo`,
+`hello.txt` is marked `A` in **Working directory**; hover it to see its git status change from `??`
+(untracked) to `A ` (new file in the index) after `git add`.
 
 ### Step 3: `git commit`
 

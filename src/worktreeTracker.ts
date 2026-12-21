@@ -1,20 +1,16 @@
-// Status of the working tree shown in the .git view: a git-status letter and color on every changed,
-// untracked or ignored file (and a dot on folders holding changes), kept up to date while files change.
+// git status of the working tree shown in the .git view (for the tooltips of its rows), kept up to date
+// while files change. Rows are colored only by the snapshot marks, like the rest of the view.
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { T } from './git/i18n';
 import { hashLengthFor } from './gitDir';
 import { FileStatus, worktreeStatus, WorktreeStatus } from './git/worktreeStatus';
 
-/** Rows of the working tree have a scheme of their own, so only this provider decorates them. */
+/** Rows of the working tree have a scheme of their own, so only the snapshot marks decorate them. */
 export const WORK_SCHEME = 'dotgit-work';
 
 export function workUri(fsPath: string): vscode.Uri {
   return vscode.Uri.from({ scheme: WORK_SCHEME, path: vscode.Uri.file(fsPath).path });
-}
-
-function workUriPath(uri: vscode.Uri): string {
-  return vscode.Uri.from({ scheme: 'file', path: uri.path }).fsPath;
 }
 
 interface Entry {
@@ -22,8 +18,6 @@ interface Entry {
   status?: WorktreeStatus;
   running?: Promise<WorktreeStatus | undefined>;
   again?: boolean;
-  /** Folders (relative, '' = root) holding changes, with how many. */
-  dirCounts: Map<string, number>;
   /** Code of every file, by full path, for decorations. */
   byPath: Map<string, FileStatus>;
 }
@@ -49,9 +43,7 @@ export function describeStatus(code: string): string {
   return parts.join(', ');
 }
 
-export class WorktreeTracker implements vscode.FileDecorationProvider, vscode.Disposable {
-  private readonly decoEmitter = new vscode.EventEmitter<vscode.Uri[]>();
-  readonly onDidChangeFileDecorations = this.decoEmitter.event;
+export class WorktreeTracker implements vscode.Disposable {
   /** Fires when any status changed (the tree should be listed again for descriptions and removed files). */
   private readonly changeEmitter = new vscode.EventEmitter<void>();
   readonly onDidChange = this.changeEmitter.event;
@@ -59,7 +51,6 @@ export class WorktreeTracker implements vscode.FileDecorationProvider, vscode.Di
   private readonly entries = new Map<string, Entry>(); // by working tree path
 
   dispose(): void {
-    this.decoEmitter.dispose();
     this.changeEmitter.dispose();
   }
 
@@ -73,7 +64,7 @@ export class WorktreeTracker implements vscode.FileDecorationProvider, vscode.Di
     }
     for (const w of list) {
       if (!this.entries.has(w.workTree)) {
-        this.entries.set(w.workTree, { gitDir: w.gitDir, dirCounts: new Map(), byPath: new Map() });
+        this.entries.set(w.workTree, { gitDir: w.gitDir, byPath: new Map() });
       }
     }
   }
@@ -100,12 +91,6 @@ export class WorktreeTracker implements vscode.FileDecorationProvider, vscode.Di
       }
     }
     return undefined;
-  }
-
-  /** Number of changed files below a folder of a working tree. */
-  changesBelow(workTree: string, fullPath: string): number {
-    const rel = path.relative(workTree, fullPath).split(path.sep).join('/');
-    return this.entries.get(workTree)?.dirCounts.get(rel) ?? 0;
   }
 
   /** Work the status out again for every working tree (called when files change). */
@@ -140,77 +125,15 @@ export class WorktreeTracker implements vscode.FileDecorationProvider, vscode.Di
 
   private apply(workTree: string, e: Entry, status: WorktreeStatus): void {
     const byPath = new Map<string, FileStatus>();
-    const dirCounts = new Map<string, number>();
     for (const [rel, f] of status.files) {
-      const clean = rel.replace(/\/$/, '');
-      byPath.set(path.join(workTree, ...clean.split('/')), f);
-      if (f.code === '!!') {
-        continue;
-      }
-      // Count the change in every folder above it.
-      const parts = clean.split('/');
-      for (let i = 0; i < parts.length; i++) {
-        const dir = parts.slice(0, i).join('/');
-        dirCounts.set(dir, (dirCounts.get(dir) ?? 0) + 1);
-      }
+      byPath.set(path.join(workTree, ...rel.replace(/\/$/, '').split('/')), f);
     }
-    const sameCodes = e.status !== undefined && e.byPath.size === byPath.size
+    const same = e.status !== undefined && e.byPath.size === byPath.size
       && [...byPath].every(([p, f]) => e.byPath.get(p)?.code === f.code && e.byPath.get(p)?.indexOid === f.indexOid);
-    const old = [...e.byPath.keys(), ...[...e.dirCounts.keys()].map((d) => path.join(workTree, ...d.split('/').filter(Boolean)))];
     e.status = status;
     e.byPath = byPath;
-    e.dirCounts = dirCounts;
-    if (sameCodes) {
-      return;
+    if (!same) {
+      this.changeEmitter.fire();
     }
-    const now = [...byPath.keys(), ...[...dirCounts.keys()].map((d) => path.join(workTree, ...d.split('/').filter(Boolean)))];
-    this.decoEmitter.fire([...new Set([...old, ...now])].map((p) => workUri(p)));
-    this.changeEmitter.fire();
   }
-
-  provideFileDecoration(uri: vscode.Uri): vscode.FileDecoration | undefined {
-    if (uri.scheme !== WORK_SCHEME) {
-      return undefined;
-    }
-    const full = workUriPath(uri);
-    const f = this.fileStatus(full);
-    if (f) {
-      return decorationFor(f);
-    }
-    for (const [workTree, e] of this.entries) {
-      const rel = path.relative(workTree, full);
-      if (rel.startsWith('..') || path.isAbsolute(rel)) {
-        continue;
-      }
-      const n = e.dirCounts.get(rel.split(path.sep).join('/'));
-      if (n) {
-        return new vscode.FileDecoration('•', T`${n} changed file(s) below`, new vscode.ThemeColor('gitDecoration.modifiedResourceForeground'));
-      }
-    }
-    return undefined;
-  }
-}
-
-function decorationFor(f: FileStatus): vscode.FileDecoration {
-  const color = (id: string) => new vscode.ThemeColor(id);
-  const tip = describeStatus(f.code);
-  // The badge is the git status --short code without its blank: "M" alone may be either column,
-  // so the color tells them apart (staged colors for the index column).
-  const badge = f.code.trim();
-  switch (f.code) {
-    case '??': return new vscode.FileDecoration(badge, tip, color('gitDecoration.untrackedResourceForeground'));
-    case '!!': return new vscode.FileDecoration(badge, tip, color('gitDecoration.ignoredResourceForeground'));
-  }
-  if (f.code.includes('U') || f.code === 'AA' || f.code === 'DD') {
-    return new vscode.FileDecoration(badge, tip, color('gitDecoration.conflictingResourceForeground'));
-  }
-  const x = f.code[0];
-  const y = f.code[1];
-  if (y === 'D' || (x === 'D' && y === ' ')) {
-    return new vscode.FileDecoration(badge, tip, color(y === 'D' ? 'gitDecoration.deletedResourceForeground' : 'gitDecoration.stageDeletedResourceForeground'));
-  }
-  if (y !== ' ') {
-    return new vscode.FileDecoration(badge, tip, color('gitDecoration.modifiedResourceForeground'));
-  }
-  return new vscode.FileDecoration(badge, tip, color(x === 'A' ? 'gitDecoration.addedResourceForeground' : 'gitDecoration.stageModifiedResourceForeground'));
 }
