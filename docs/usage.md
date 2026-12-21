@@ -253,6 +253,20 @@ Links are shown as `→ target` and are not expanded (with a warning icon when t
 | --- | --- |
 | **Reveal in .git View** | Selects, in the .git view, the file of `.git` that stores the item (expanding the folders above it): the `objects/xx/…` file of a loose object, the `.pack` holding a packed object or pack entry, the ref's file (`packed-refs` when there is no loose file), `index` for the index, and `refs/` / `objects/pack/` for the group rows. Not offered for objects that are not in the repository (such as a submodule commit) |
 
+### Copying a view as Markdown
+
+The **…** menu at the right of the title bar of the **.git** and **Git objects** views has two items.
+(VS Code does not let extensions add items to the menu shown by right-clicking a view's title bar,
+so they are in the **…** menu.)
+
+| Menu item | What it copies |
+| --- | --- |
+| **Copy as Markdown (as shown)** | The rows as the view shows them now: only the expanded rows are followed |
+| **Copy as Markdown (everything expanded)** | Every row, all folders and objects expanded. In Git objects, a commit or tree that already appeared is not listed again: the repeat says *(contents listed above)*. Stops after 5,000 rows and says so at the end |
+
+The text is a nested list: each row is `` `label` description ``, the snapshot marks (`A`, `M`, `D`, `•`)
+are shown in bold in front of the label, and folders end with `/`. Paste it into a note, an issue or a chat.
+
 ## 6. Display language
 
 The decoded views and tree descriptions can be shown in **English or 日本語 (Japanese)**.

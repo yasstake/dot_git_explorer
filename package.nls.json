@@ -21,5 +21,7 @@
   "command.addRepository": "Choose a Repository Folder…",
   "command.removeRepository": "Stop Showing a Chosen Repository Folder",
   "command.show": "Show the .git View",
-  "command.revealInDotGitView": "Reveal in .git View"
+  "command.revealInDotGitView": "Reveal in .git View",
+  "command.copyMarkdown": "Copy as Markdown (as shown)",
+  "command.copyMarkdownAll": "Copy as Markdown (everything expanded)"
 }

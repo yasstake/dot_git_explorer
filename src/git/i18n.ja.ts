@@ -1288,4 +1288,11 @@ export const JA: Record<string, string> = {
   "Press the snapshot button to mark files added or changed after it, as in .git. Hover a file to see its git status.\n{0}": "スナップショットボタンを押すと、.git と同じように、その後に追加・変更されたファイルに印が付きます。ファイルにマウスを重ねると git status が分かります。\n{0}",
   "Changes in .git and the working directory since the snapshot at {0}": "スナップショット（{0}）以降の .git と作業ディレクトリの変化",
   "{0} (working directory)": "{0}（作業ディレクトリ）",
+  "contents listed above": "中身は上に記載",
+  "Dot Git Explorer: making Markdown of {0}…": "Dot Git Explorer: {0} の Markdown を作成中…",
+  "Every row expanded.": "すべての行を展開しています。",
+  "Rows as expanded in the view.": "ビューで展開されているとおりの行です。",
+  "Stopped after {0} rows; the rest is left out.": "{0} 行で打ち切りました。残りは含まれていません。",
+  "Dot Git Explorer: copied {0} rows of {1} as Markdown (stopped at the limit of {2} rows).": "Dot Git Explorer: {1} の {0} 行を Markdown でコピーしました（上限の {2} 行で打ち切り）。",
+  "Dot Git Explorer: copied {0} rows of {1} as Markdown.": "Dot Git Explorer: {1} の {0} 行を Markdown でコピーしました。",
 };

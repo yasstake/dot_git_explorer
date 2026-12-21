@@ -14,6 +14,7 @@ import { Locale, setLocale } from './git/i18n';
 import { SnapshotTracker } from './snapshotTracker';
 import { WorktreeTracker } from './worktreeTracker';
 import { Repositories } from './repositories';
+import { copyViewAsMarkdown, ExpansionTracker } from './copyViewMarkdown';
 import { T } from './git/i18n';
 import {
   BITMAP_SCHEME, ObjectLinkProvider, PACK_ENTRY_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PackViewProvider, REV_SCHEME,
@@ -40,11 +41,14 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
   const work = new WorktreeTracker();
   const provider = new GitTreeProvider(repos, work);
   const objectsProvider = new ObjectsTreeProvider(repos);
-  const objectsView = vscode.window.createTreeView('dotGitObjects', { treeDataProvider: objectsProvider, showCollapseAll: true });
+  // The trackers remember which rows are expanded, for "Copy as Markdown (as shown)".
+  const objectsExpansion = new ExpansionTracker(objectsProvider);
+  const objectsView = vscode.window.createTreeView('dotGitObjects', { treeDataProvider: objectsExpansion, showCollapseAll: true });
   const objectView = new ObjectViewProvider();
   const packView = new PackViewProvider();
+  const filesExpansion = new ExpansionTracker(provider);
   const view = vscode.window.createTreeView('dotGitExplorer', {
-    treeDataProvider: provider,
+    treeDataProvider: filesExpansion,
     showCollapseAll: true,
   });
 
@@ -220,6 +224,26 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     objectsProvider,
     objectsView,
     vscode.commands.registerCommand('dotGitExplorer.followLink', (node: GitNode) => followLink(node)),
+    filesExpansion.watch(view),
+    objectsExpansion.watch(objectsView),
+    ...([false, true] as const).flatMap((all) => {
+      const suffix = all ? 'All' : '';
+      return [
+        vscode.commands.registerCommand(`dotGitExplorer.copyFilesMarkdown${suffix}`, () =>
+          copyViewAsMarkdown(view, filesExpansion, view.title ?? '.git', {
+            all,
+            maxRows: MARKDOWN_MAX_ROWS,
+            // The snapshot's A / M / D / • marks, as the view shows them.
+            badge: (item) => item.resourceUri && tracker.provideFileDecoration(item.resourceUri)?.badge,
+          })),
+        vscode.commands.registerCommand(`dotGitExplorer.copyObjectsMarkdown${suffix}`, () =>
+          copyViewAsMarkdown(objectsView, objectsExpansion, objectsView.title ?? 'Git objects', {
+            all,
+            maxRows: MARKDOWN_MAX_ROWS,
+            sameAs: (node) => node.kind === 'object' && node.objectNode ? `${node.gitDir}@${node.objectNode.oid}` : undefined,
+          })),
+      ];
+    }),
     vscode.commands.registerCommand('dotGitExplorer.revealInDotGitView', (node: ObjectsNode) => revealObjectsNode(node)),
     vscode.commands.registerCommand('dotGitExplorer.openDecoded', (node: GitNode) => {
       const cmd = provider.decodedCommand(node);
@@ -330,6 +354,9 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
   // Exposed for integration tests.
   return { provider, objectsProvider, tracker };
 }
+
+/** "Copy as Markdown (everything expanded)" stops here: a long history or big packs would be huge. */
+const MARKDOWN_MAX_ROWS = 5000;
 
 const WELCOMED_KEY = 'dotGitExplorer.welcomed';
 

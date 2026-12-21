@@ -7,7 +7,7 @@
     "color": "#242933",
     "theme": "dark"
   },
-  "version": "0.0.9",
+  "version": "0.0.10",
   "publisher": "yasstake",
   "license": "MIT",
   "pricing": "Free",
@@ -152,6 +152,26 @@
         "command": "dotGitExplorer.revealInDotGitView",
         "title": "%command.revealInDotGitView%",
         "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.copyFilesMarkdown",
+        "title": "%command.copyMarkdown%",
+        "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.copyFilesMarkdownAll",
+        "title": "%command.copyMarkdownAll%",
+        "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.copyObjectsMarkdown",
+        "title": "%command.copyMarkdown%",
+        "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.copyObjectsMarkdownAll",
+        "title": "%command.copyMarkdownAll%",
+        "category": "Dot Git Explorer"
       }
     ],
     "menus": {
@@ -185,6 +205,26 @@
           "command": "dotGitExplorer.selectLanguage",
           "when": "view == dotGitExplorer || view == dotGitObjects",
           "group": "navigation@9"
+        },
+        {
+          "command": "dotGitExplorer.copyFilesMarkdown",
+          "when": "view == dotGitExplorer",
+          "group": "markdown@1"
+        },
+        {
+          "command": "dotGitExplorer.copyFilesMarkdownAll",
+          "when": "view == dotGitExplorer",
+          "group": "markdown@2"
+        },
+        {
+          "command": "dotGitExplorer.copyObjectsMarkdown",
+          "when": "view == dotGitObjects",
+          "group": "markdown@1"
+        },
+        {
+          "command": "dotGitExplorer.copyObjectsMarkdownAll",
+          "when": "view == dotGitObjects",
+          "group": "markdown@2"
         }
       ],
       "view/item/context": [
@@ -248,6 +288,22 @@
         },
         {
           "command": "dotGitExplorer.revealInDotGitView",
+          "when": "false"
+        },
+        {
+          "command": "dotGitExplorer.copyFilesMarkdown",
+          "when": "false"
+        },
+        {
+          "command": "dotGitExplorer.copyFilesMarkdownAll",
+          "when": "false"
+        },
+        {
+          "command": "dotGitExplorer.copyObjectsMarkdown",
+          "when": "false"
+        },
+        {
+          "command": "dotGitExplorer.copyObjectsMarkdownAll",
           "when": "false"
         }
       ]
