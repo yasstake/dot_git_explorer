@@ -6,7 +6,7 @@ import { objectTypeIcon } from './objectIcons';
 import type { Repositories } from './repositories';
 import { hashLengthFor } from './gitDir';
 import { listPacks, PackReader } from './git/packFile';
-import { ObjectLink, indexTargets, objectChildren } from './git/objectWalk';
+import { IndexHealth, ObjectLink, indexHealth, indexTargets, objectChildren } from './git/objectWalk';
 import { listRefs, resolveRefChain } from './git/refs';
 import { describeObject, locateObject } from './git/store';
 import { IndexViewProvider } from './indexView';
@@ -39,6 +39,10 @@ export interface ObjectNodeInfo {
   uri?: vscode.Uri;
   /** Unique path of names from the ref, for tree item ids. */
   key: string;
+  /** Shown as an entry of the index (not reached from a ref). */
+  fromIndex?: boolean;
+  /** Index entries: merge stage (0 normal). */
+  stage?: number;
 }
 
 export type ObjectsNodeKind = 'repo' | 'index' | 'refs' | 'packs' | 'ref' | 'pack' | 'packEntry' | 'object';
@@ -60,6 +64,8 @@ export class ObjectsNode {
     readonly description?: string,
     /** index: path of the index file, when it exists. */
     readonly filePath?: string,
+    /** index: what is wrong in the file, if anything. */
+    readonly indexHealth?: IndexHealth,
   ) {}
 }
 
@@ -89,9 +95,18 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
         const item = new vscode.TreeItem(node.label,
           node.filePath ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None);
         item.id = `${node.gitDir}#index`;
-        item.iconPath = new vscode.ThemeIcon('checklist');
-        item.description = node.description;
-        item.tooltip = T`The index (staging area, .git/index): the cache tree root (TREE extension) and every entry, each linked to the object it records. Click to open the decoded index.`;
+        const h = node.indexHealth;
+        const problems = h ? indexProblems(h) : [];
+        const broken = !!h && (!!h.unreadable || h.checksumMismatch || h.badExtensions.length > 0);
+        item.iconPath = new vscode.ThemeIcon(broken ? 'error' : 'checklist',
+          broken ? new vscode.ThemeColor(RED) : h?.conflictedPaths ? new vscode.ThemeColor(ORANGE) : undefined);
+        item.description = [node.description, ...problems].filter(Boolean).join('  ');
+        item.tooltip = [
+          T`The index (staging area, .git/index): the cache tree root (TREE extension) and every entry, each linked to the object it records. Click to open the decoded index.`,
+          ...(h?.unreadable ? [T`Could not decode: ${h.unreadable}`] : []),
+          ...problems,
+          T`Colors: red = not valid (checksum mismatch, undecodable data, object missing), orange = merge conflict stage.`,
+        ].join('\n');
         if (node.filePath) {
           item.command = {
             command: 'vscode.open', title: 'Open Decoded Index', arguments: [IndexViewProvider.uriFor(node.filePath, node.gitDir), { preview: true }],
@@ -181,10 +196,10 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
   private async groups(gitDir: string): Promise<ObjectsNode[]> {
     const packs = await listPacks(gitDir);
     const indexPath = path.join(gitDir, 'index');
-    const indexEntries = await indexEntryCount(indexPath);
+    const health = await indexHealth(gitDir, await hashLengthFor(gitDir));
     return [
       new ObjectsNode('index', gitDir, T`Index (staging area) → blobs`, undefined, undefined, undefined, undefined,
-        indexEntries === undefined ? T`(no index file)` : T`${indexEntries} entries`, indexEntries === undefined ? undefined : indexPath),
+        health === undefined ? T`(no index file)` : T`${health.entryCount} entries`, health === undefined ? undefined : indexPath, health),
       new ObjectsNode('refs', gitDir, T`Refs → commits → trees → blobs`),
       new ObjectsNode('packs', gitDir, T`Objects inside packfiles`, undefined, undefined, undefined, undefined, T`${packs.length} pack(s)`),
     ];
@@ -211,6 +226,15 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
     // Not folder / file icons: these are objects, not entries of a directory.
     // A tree entry with mode 160000 (submodule commit) has type "commit (submodule)".
     item.iconPath = type.startsWith('commit ') ? new vscode.ThemeIcon('repo') : objectTypeIcon(type);
+    // Index entries: red when the recorded object is missing, orange for a merge conflict stage.
+    // (Objects reached from refs keep their usual colors; a submodule commit is never in this repository.)
+    if (o.fromIndex && !o.uri && !type.startsWith('commit ')) {
+      item.iconPath = new vscode.ThemeIcon('error', new vscode.ThemeColor(RED));
+      item.tooltip += T`\nNot valid: the object this entry records is not in the repository.`;
+    } else if (o.fromIndex && o.stage) {
+      item.iconPath = new vscode.ThemeIcon((item.iconPath as vscode.ThemeIcon).id, new vscode.ThemeColor(ORANGE));
+      item.tooltip += T`\nMerge conflict: this path has stages 1-3 until the conflict is resolved.`;
+    }
     item.contextValue = 'gitObject.object';
     if (o.uri) {
       item.command = { command: 'vscode.open', title: 'Open Object', arguments: [o.uri, { preview: true }] };
@@ -236,7 +260,7 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
         ? ObjectViewProvider.uriFor(loc.path, gitDir)
         : PackViewProvider.entryUri(loc.packPath, loc.offset, gitDir);
       out.push(new ObjectsNode('object', gitDir, l.name, undefined, undefined, undefined, {
-        oid: l.oid, name: l.name, type, summary, mode: l.mode, uri,
+        oid: l.oid, name: l.name, type, summary, mode: l.mode, uri, fromIndex: l.stage !== undefined || l.cacheTree, stage: l.stage,
         key: `${parentKey}/${l.name}@${l.oid}${l.stage ? `:${l.stage}` : ''}${l.cacheTree ? '#TREE' : ''}`,
       }));
     }
@@ -299,17 +323,15 @@ function stageLabel(stage: number): string {
   }
 }
 
-/** Entry count from the 12-byte index header, or undefined when there is no readable index. */
-async function indexEntryCount(indexPath: string): Promise<number | undefined> {
-  let fh: fs.promises.FileHandle | undefined;
-  try {
-    fh = await fs.promises.open(indexPath, 'r');
-    const head = Buffer.alloc(12);
-    const { bytesRead } = await fh.read(head, 0, 12, 0);
-    return bytesRead === 12 && head.toString('latin1', 0, 4) === 'DIRC' ? head.readUInt32BE(8) : undefined;
-  } catch {
-    return undefined;
-  } finally {
-    await fh?.close();
-  }
+const RED = 'errorForeground';
+const ORANGE = 'charts.orange';
+
+/** One short line per problem of the index file, for the group's description and tooltip. */
+function indexProblems(h: IndexHealth): string[] {
+  return [
+    ...(h.unreadable ? [T`not decodable`] : []),
+    ...(h.checksumMismatch ? [T`checksum mismatch`] : []),
+    ...h.badExtensions.map((sig) => T`extension ${sig} not decodable`),
+    ...(h.conflictedPaths ? [T`${h.conflictedPaths} conflicted path(s)`] : []),
+  ];
 }

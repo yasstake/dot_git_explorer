@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Git objects view, index group: problems are colored. Red group = checksum mismatch or data that
+  cannot be decoded; red entry = the object it records is missing; orange = merge conflict stages
+  (the group shows the number of conflicted paths).
+
 ## 0.0.6
 
 - `.git` view: colors from VS Code and other extensions (such as the Git extension's dimmed color
