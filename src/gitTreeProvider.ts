@@ -17,6 +17,7 @@ import { stateFileSpec, StateKind } from './git/stateFiles';
 import { StateViewProvider } from './stateView';
 import { readLooseObjectType } from './git/objects';
 import { objectTypeIcon } from './objectIcons';
+import { describeStatus, workUri, WorktreeTracker } from './worktreeTracker';
 
 const STATE_ICONS: Partial<Record<StateKind, string>> = {
   config: 'settings-gear', description: 'note', exclude: 'eye-closed', attributes: 'symbol-property', sparse: 'filter',
@@ -39,7 +40,21 @@ export class GitNode {
     readonly link?: FileLink,
     /** For loose objects: the type read from the object header (commit, tree, blob, tag). */
     readonly objectType?: string,
+    /** Set for the working tree and everything in it: the working tree folder. */
+    readonly workTree?: string,
+    /** Working tree only: a tracked file (or folder of them) that is no longer on disk. */
+    readonly missing?: boolean,
   ) {}
+
+  /** The "working directory" node, shown first under its repository. */
+  get isWorkRoot(): boolean {
+    return this.workTree !== undefined && this.fullPath === this.workTree;
+  }
+
+  /** Path inside the working tree, '/'-separated ('' for the working tree itself). */
+  get workRel(): string {
+    return this.workTree ? path.relative(this.workTree, this.fullPath).split(path.sep).join('/') : '';
+  }
 
   get relPath(): string {
     return path.relative(this.gitDir, this.fullPath);
@@ -55,8 +70,10 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
   readonly onDidChangeTreeData = this.changeEmitter.event;
 
   private roots: GitNode[] | undefined;
+  /** Working tree of each shown git dir. */
+  private workTrees = new Map<string, string>();
 
-  constructor(private readonly repos: Repositories) {}
+  constructor(private readonly repos: Repositories, private readonly work: WorktreeTracker) {}
 
   dispose(): void {
     this.changeEmitter.dispose();
@@ -72,7 +89,16 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
     return (await this.loadRoots()).map((r) => r.gitDir);
   }
 
+  /** Working trees of the shown git dirs (used to set up file watchers). */
+  async getWorkTrees(): Promise<string[]> {
+    await this.loadRoots();
+    return [...this.workTrees.values()];
+  }
+
   getTreeItem(node: GitNode): vscode.TreeItem {
+    if (node.workTree) {
+      return this.workItem(node);
+    }
     const uri = treeUri(node.fullPath);
 
     if (node.isRoot) {
@@ -214,6 +240,52 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
     };
   }
 
+  /** A row of the working tree: the files git tracks (or not), colored by their git status. */
+  private workItem(node: GitNode): vscode.TreeItem {
+    const uri = workUri(node.fullPath);
+    if (node.isWorkRoot) {
+      const item = new vscode.TreeItem(T`Working directory`, vscode.TreeItemCollapsibleState.Collapsed);
+      const n = this.work.changesBelow(node.workTree!, node.fullPath);
+      item.description = n ? T`${n} change(s) · ${node.fullPath}` : node.fullPath;
+      item.tooltip = T`The working tree: the checked-out files that git compares with the index and HEAD.\n` +
+        T`Letters are git status --short codes (left: index vs HEAD, right: working tree vs index).\n${node.fullPath}`;
+      item.iconPath = new vscode.ThemeIcon('root-folder');
+      item.contextValue = 'workEntry.root';
+      item.resourceUri = uri;
+      return item;
+    }
+    const item = new vscode.TreeItem(uri, node.isDirectory ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None);
+    const f = this.work.fileStatus(node.fullPath);
+    const lines = [node.fullPath];
+    if (f) {
+      item.description = describeStatus(f.code);
+      lines.push(`git status: ${f.code.replace(/ /g, '·')}  ${describeStatus(f.code)}`);
+      if (f.untrackedToo) {
+        lines.push(T`A new file with the same name is untracked (??).`);
+      }
+      if (f.indexOid) {
+        lines.push(T`index: ${f.indexOid}`);
+      }
+      if (f.headOid) {
+        lines.push(T`HEAD:  ${f.headOid}`);
+      }
+      if (f.ignoredBy) {
+        lines.push(T`ignored by ${f.ignoredBy}`);
+      }
+    } else if (node.isDirectory) {
+      const n = this.work.changesBelow(node.workTree!, node.fullPath);
+      if (n) {
+        lines.push(T`${n} changed file(s) below`);
+      }
+    }
+    item.tooltip = lines.join('\n');
+    item.contextValue = node.missing ? 'workEntry.missing' : node.isDirectory ? 'workEntry.dir' : 'workEntry.file';
+    if (!node.isDirectory && !node.missing) {
+      item.command = { command: 'vscode.open', title: 'Open', arguments: [vscode.Uri.file(node.fullPath), { preview: true }] };
+    }
+    return item;
+  }
+
   private linkItem(node: GitNode, link: FileLink): vscode.TreeItem {
     const uri = treeUri(node.fullPath);
     const item = new vscode.TreeItem(uri, vscode.TreeItemCollapsibleState.None);
@@ -242,6 +314,12 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
   }
 
   getParent(node: GitNode): GitNode | undefined {
+    if (node.workTree) {
+      if (node.isWorkRoot) {
+        return this.roots && this.roots.length > 1 ? this.roots.find((r) => r.gitDir === node.gitDir) : undefined;
+      }
+      return new GitNode(path.dirname(node.fullPath), node.gitDir, true, undefined, undefined, undefined, node.workTree);
+    }
     if (node.isRoot) {
       return undefined;
     }
@@ -253,9 +331,57 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
   }
 
   private async listChildren(node: GitNode): Promise<GitNode[]> {
+    if (node.workTree) {
+      return this.listWorkChildren(node);
+    }
     if (!node.isDirectory || node.link?.kind === 'symlink') {
       return [];
     }
+    const workTree = node.isRoot ? this.workTrees.get(node.gitDir) : undefined;
+    const workNode = workTree ? [new GitNode(workTree, node.gitDir, true, undefined, undefined, undefined, workTree)] : [];
+    return [...workNode, ...(await this.listGitChildren(node))];
+  }
+
+  /** A folder of the working tree: what is on disk (without .git), and tracked files that were deleted. */
+  private async listWorkChildren(node: GitNode): Promise<GitNode[]> {
+    if (!node.isDirectory || node.missing) {
+      return node.missing ? this.missingBelow(node, true) : [];
+    }
+    const workTree = node.workTree!;
+    await this.work.statusOf(workTree);
+    let entries: Awaited<ReturnType<typeof listDir>> = [];
+    try {
+      entries = await listDir(node.fullPath);
+    } catch {
+      // removed meanwhile
+    }
+    const out = entries.filter((e) => e.name !== '.git')
+      .map((e) => new GitNode(e.fullPath, node.gitDir, e.isDirectory && !e.isSymlink, undefined, undefined, undefined, workTree));
+    const names = new Set(entries.map((e) => e.name));
+    const ghosts = this.missingBelow(node, false).filter((g) => !names.has(path.basename(g.fullPath)));
+    return [...out, ...ghosts].sort((a, b) => a.isDirectory !== b.isDirectory ? (a.isDirectory ? -1 : 1)
+      : path.basename(a.fullPath) < path.basename(b.fullPath) ? -1 : path.basename(a.fullPath) > path.basename(b.fullPath) ? 1 : 0);
+  }
+
+  /** Deleted tracked paths directly below a working tree folder, as nodes (folders when deeper paths were deleted). */
+  private missingBelow(node: GitNode, allMissing: boolean): GitNode[] {
+    const prefix = node.workRel ? node.workRel + '/' : '';
+    const found = new Map<string, boolean>(); // name -> is folder
+    for (const [rel, f] of this.work.statusEntries(node.workTree!)) {
+      if (!rel.startsWith(prefix) || !(f.code[1] === 'D' || f.code[0] === 'D') || rel.endsWith('/')) {
+        continue;
+      }
+      const rest = rel.slice(prefix.length);
+      const slash = rest.indexOf('/');
+      const name = slash < 0 ? rest : rest.slice(0, slash);
+      found.set(name, (found.get(name) ?? false) || slash >= 0);
+    }
+    return [...found].map(([name, isDir]) => new GitNode(path.join(node.fullPath, name), node.gitDir, isDir, undefined, undefined, undefined,
+      node.workTree, true))
+      .filter((n) => allMissing || n.isDirectory || !this.work.fileStatus(n.fullPath)?.untrackedToo);
+  }
+
+  private async listGitChildren(node: GitNode): Promise<GitNode[]> {
     try {
       const entries = await listDir(node.fullPath);
       const out: GitNode[] = [];
@@ -281,7 +407,12 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
     if (this.roots) {
       return this.roots;
     }
-    const roots = (await this.repos.list()).map((r) => new GitNode(r.gitDir, r.gitDir, true, r.label));
+    const repos = await this.repos.list();
+    const roots = repos.map((r) => new GitNode(r.gitDir, r.gitDir, true, r.label));
+    this.workTrees = new Map(repos.filter((r) => r.workTree).map((r) => [r.gitDir, r.workTree!]));
+    this.work.setWorkTrees([...this.workTrees].map(([gitDir, workTree]) => ({ gitDir, workTree })));
+    // Work the status out now, so the collapsed working directory row already shows the number of changes.
+    this.workTrees.forEach((workTree) => void this.work.statusOf(workTree));
     this.roots = roots;
     return roots;
   }

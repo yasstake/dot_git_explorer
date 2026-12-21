@@ -150,6 +150,10 @@ walkthrough (`git init` → `add` → `commit` → `branch` → `merge` → `gc`
 - Multi-root workspaces: one root node per repository.
 - Auto refresh when files are created/deleted under `.git`; manual Refresh button.
 - Context menu: Reveal in File Explorer, Copy Path.
+- **Working directory** row at the top of the **.git** view: browse the checked-out files, marked with
+  the `git status --short` letters (`M`, `A`, `D`, `??`, `!!`, `UU`, ...; left = index vs HEAD, right =
+  working tree vs index) and kept up to date while files change. Worked out by reading the files,
+  `index` and HEAD only: `index` is never rewritten.
 - Snapshot button (record icon on the **.git** view title) to see what a git command touches. Press it,
   run a command, and files added after the snapshot turn green (`A`), changed files turn yellow
   (`M`), and folders holding changes are marked (`•`, or `D` when files were removed from them). The
@@ -194,6 +198,8 @@ git のコマンドは、結局のところ `.git` の中のファイルを読�
   ビットマップの中身など）は「ファイルには保存されていない」と明記します。
 - **オブジェクト ID と ref 名はクリックできるリンク**：ルーズでもパック済みでも、ref から
   コミット、ツリー、blob へとたどれます。
+- **作業ディレクトリ**：`.git` ビューの先頭に、チェックアウトされたファイルを `git status --short` と同じ印
+  （`M`、`A`、`D`、`??`、`!!` など）付きで表示し、変更すると自動で更新します。`index` は書き換えません。
 - **日本語 / English** 表示。ビュータイトルの地球儀ボタンで切り替えられます。
 
 ### インストール

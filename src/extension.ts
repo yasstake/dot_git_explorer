@@ -12,6 +12,7 @@ import { STATE_SCHEME, StateViewProvider } from './stateView';
 import { refreshAllViews, withPurpose } from './purposeWrap';
 import { Locale, setLocale } from './git/i18n';
 import { SnapshotTracker } from './snapshotTracker';
+import { WorktreeTracker } from './worktreeTracker';
 import { Repositories } from './repositories';
 import { T } from './git/i18n';
 import {
@@ -35,7 +36,9 @@ function registerView(scheme: string, provider: vscode.TextDocumentContentProvid
 export function activate(context: vscode.ExtensionContext): { provider: GitTreeProvider; objectsProvider: ObjectsTreeProvider; tracker: SnapshotTracker } {
   applyLocale();
   const repos = new Repositories(context.workspaceState);
-  const provider = new GitTreeProvider(repos);
+  // Working directory shown in the .git view, with git status letters on what changed.
+  const work = new WorktreeTracker();
+  const provider = new GitTreeProvider(repos, work);
   const objectsProvider = new ObjectsTreeProvider(repos);
   const objectsView = vscode.window.createTreeView('dotGitObjects', { treeDataProvider: objectsProvider, showCollapseAll: true });
   const objectView = new ObjectViewProvider();
@@ -65,7 +68,24 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
       objectView.refreshAll(); // ref labels in open object views may have changed
       packView.refreshAll();
       void tracker.update();
+      work.update(); // the index or HEAD may have changed
     }, 500);
+  };
+  // Working tree changes: status again, and list the tree again when files appeared or went away.
+  let workTimer: NodeJS.Timeout | undefined;
+  let workFilesChanged = false;
+  const scheduleWorkUpdate = (addedOrRemoved: boolean) => {
+    workFilesChanged ||= addedOrRemoved;
+    if (workTimer) {
+      clearTimeout(workTimer);
+    }
+    workTimer = setTimeout(() => {
+      work.update();
+      if (workFilesChanged) {
+        workFilesChanged = false;
+        provider.refresh();
+      }
+    }, 400);
   };
   const rebuildWatchers = async () => {
     watchers.forEach((w) => w.dispose());
@@ -76,7 +96,17 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
       );
       w.onDidCreate(scheduleRefresh);
       w.onDidDelete(scheduleRefresh);
-      w.onDidChange(() => void tracker.update());
+      w.onDidChange(() => {
+        void tracker.update();
+        work.update();
+      });
+      watchers.push(w);
+    }
+    for (const workTree of await provider.getWorkTrees()) {
+      const w = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(workTree), '**'));
+      w.onDidCreate(() => scheduleWorkUpdate(true));
+      w.onDidDelete(() => scheduleWorkUpdate(true));
+      w.onDidChange(() => scheduleWorkUpdate(false));
       watchers.push(w);
     }
   };
@@ -134,6 +164,10 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     vscode.commands.registerCommand('dotGitExplorer.show', () => vscode.commands.executeCommand('dotGitExplorer.focus')),
     tracker,
     vscode.window.registerFileDecorationProvider(tracker),
+    work,
+    vscode.window.registerFileDecorationProvider(work),
+    work.onDidChange(() => provider.refresh()),
+    { dispose: () => workTimer && clearTimeout(workTimer) },
     tracker.onDidChange(showTrackingMessage),
     tracker.onDidAddOrRemoveFiles(() => {
       provider.refresh();

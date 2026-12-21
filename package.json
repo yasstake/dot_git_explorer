@@ -185,11 +185,11 @@
       "view/item/context": [
         {
           "command": "dotGitExplorer.revealInOS",
-          "when": "view == dotGitExplorer && viewItem =~ /^gitEntry/"
+          "when": "view == dotGitExplorer && viewItem =~ /^(gitEntry|workEntry\\.(root|dir|file))/"
         },
         {
           "command": "dotGitExplorer.copyPath",
-          "when": "view == dotGitExplorer && viewItem =~ /^gitEntry/"
+          "when": "view == dotGitExplorer && viewItem =~ /^(gitEntry|workEntry)/"
         },
         {
           "command": "dotGitExplorer.openRaw",

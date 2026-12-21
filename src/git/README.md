@@ -24,6 +24,8 @@ VS Code に依存しない純粋な Node モジュール。拡張側（ツリー
 | `stateFiles.ts` | テキスト系の小さなファイル（description、info/*、hooks、各種メッセージ、rebase-merge/・rebase-apply/・sequencer/・bisect の状態、shallow、worktrees/、objects/info/*、.keep、.promisor）の種類判定、1行ずつの解釈、表示 |
 | `mtimesFile.ts` | cruft pack の .mtimes のデコードと表示 |
 | `indexFile.ts` | `.git/index` のデコードと表示 |
+| `ignore.ts` | `.gitignore` / `info/exclude` / `core.excludesFile` のパターン（否定、`/` 付き、`**`、文字クラス）を git と同じ規則で照合 |
+| `worktreeStatus.ts` | 作業ディレクトリ・`index`・HEAD のツリーを読み、`git status --short --ignored` と同じ XY 記号を求める（index は書き換えない）|
 | `format.ts` | デコード結果を読み取り専用テキストに整形（バイナリ blob は hexdump）|
 | `i18n.ts` | 表示言語（en / ja）。表示文言はタグ付きテンプレート ``T`English ${v}` `` で書き、ja のときだけ `i18n.ja.ts` の訳に差し替える。差し込む値（ファイルの中身）は翻訳しない。モジュール読み込み時に作る表は文字列のまま置き、使う所で `tr()` を通す |
 | `i18n.ja.ts` | 日本語訳の表。キーは英語原文（`${}` を `{0}`,`{1}`… に置き換えたもの）。`test/i18n.test.ts` がソース中の全キーに訳があり、プレースホルダが一致することを確認する |
