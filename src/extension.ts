@@ -17,7 +17,7 @@ import { Repositories } from './repositories';
 import { copyViewAsMarkdown, ExpansionTracker } from './copyViewMarkdown';
 import { T } from './git/i18n';
 import {
-  BITMAP_SCHEME, ObjectLinkProvider, PACK_ENTRY_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PackViewProvider, REV_SCHEME,
+  BITMAP_SCHEME, ObjectLinkProvider, OPEN_LINK_COMMAND, PACK_ENTRY_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PackViewProvider, REV_SCHEME,
 } from './packView';
 
 /** Display language from the setting: auto follows the VS Code display language. */
@@ -34,7 +34,7 @@ function registerView(scheme: string, provider: vscode.TextDocumentContentProvid
   return [wrapped, vscode.workspace.registerTextDocumentContentProvider(scheme, wrapped)];
 }
 
-export function activate(context: vscode.ExtensionContext): { provider: GitTreeProvider; objectsProvider: ObjectsTreeProvider; tracker: SnapshotTracker } {
+export function activate(context: vscode.ExtensionContext): { provider: GitTreeProvider; objectsProvider: ObjectsTreeProvider; tracker: SnapshotTracker; view: vscode.TreeView<GitNode> } {
   applyLocale();
   const repos = new Repositories(context.workspaceState);
   // Working directory shown in the .git view, with git status letters on what changed.
@@ -224,6 +224,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     objectsProvider,
     objectsView,
     vscode.commands.registerCommand('dotGitExplorer.followLink', (node: GitNode) => followLink(node)),
+    vscode.commands.registerCommand(OPEN_LINK_COMMAND, (target: string) => openViewLink(vscode.Uri.parse(target, true))),
     filesExpansion.watch(view),
     objectsExpansion.watch(objectsView),
     ...([false, true] as const).flatMap((all) => {
@@ -309,11 +310,23 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     }
   }
 
+  /** A link in a decoded view: open its target, and select the file it comes from in the .git view. */
+  async function openViewLink(target: vscode.Uri): Promise<void> {
+    await vscode.commands.executeCommand('vscode.open', target);
+    try {
+      // The keyboard focus stays in the editor, to go on reading.
+      await revealInGitView(vscode.Uri.file(target.path).fsPath, false, false, false);
+    } catch (err) {
+      // The view is open; only the row could not be selected (e.g. the file was packed meanwhile).
+      console.warn(`Dot Git Explorer: cannot select ${target.path} in the .git view`, err);
+    }
+  }
+
   /**
    * Select a file or folder in the .git view, expanding the folders above it.
    * Returns its node, or undefined when it is not inside a shown .git.
    */
-  async function revealInGitView(target: string, isDir: boolean, expand: boolean): Promise<GitNode | undefined> {
+  async function revealInGitView(target: string, isDir: boolean, expand: boolean, focus = true): Promise<GitNode | undefined> {
     for (const gitDir of await provider.getGitDirs()) {
       const rel = path.relative(gitDir, target);
       if (rel.startsWith('..') || path.isAbsolute(rel)) {
@@ -322,7 +335,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
       if (rel === '') {
         const root = (await provider.getChildren()).find((r) => r.gitDir === gitDir);
         if (root) {
-          await view.reveal(root, { select: true, focus: true, expand });
+          await view.reveal(root, { select: true, focus, expand });
           return root;
         }
         // A single repository has no root row: its .git is the whole view.
@@ -330,7 +343,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
         return new GitNode(gitDir, gitDir, true);
       }
       const t = new GitNode(target, gitDir, isDir);
-      await view.reveal(t, { select: true, focus: true, expand });
+      await view.reveal(t, { select: true, focus, expand });
       return t;
     }
     return undefined;
@@ -352,7 +365,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
   void welcomeOnFirstRun(context, repos, addRepository);
 
   // Exposed for integration tests.
-  return { provider, objectsProvider, tracker };
+  return { provider, objectsProvider, tracker, view };
 }
 
 /** "Copy as Markdown (everything expanded)" stops here: a long history or big packs would be huge. */

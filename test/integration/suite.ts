@@ -1,15 +1,16 @@
 import * as assert from 'assert';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import type { GitTreeProvider } from '../../src/gitTreeProvider';
+import type { GitNode, GitTreeProvider } from '../../src/gitTreeProvider';
 import type { ObjectsTreeProvider } from '../../src/objectsTreeProvider';
 import type { SnapshotTracker } from '../../src/snapshotTracker';
+import { treeUri } from '../../src/treeUri';
 import * as fs from 'fs';
 
 export async function run(): Promise<void> {
   const ext = vscode.extensions.getExtension('yasstake.dot-git-explorer');
   assert.ok(ext, 'extension not found');
-  const api = (await ext.activate()) as { provider: GitTreeProvider; objectsProvider: ObjectsTreeProvider; tracker: SnapshotTracker };
+  const api = (await ext.activate()) as { provider: GitTreeProvider; objectsProvider: ObjectsTreeProvider; tracker: SnapshotTracker; view: vscode.TreeView<GitNode> };
   const provider = api.provider;
   const objectsProvider = api.objectsProvider;
 
@@ -42,7 +43,9 @@ export async function run(): Promise<void> {
   assert.match(text, /ref: refs\/heads\/main/);
 
   // The Git objects view walks HEAD to the commit, its tree and the blob a.txt.
-  const [refsGroup, packsGroup] = await objectsProvider.getChildren();
+  const groups = await objectsProvider.getChildren();
+  const refsGroup = groups.find((n) => n.kind === 'refs')!;
+  const packsGroup = groups.find((n) => n.kind === 'packs')!;
   const headRef = (await objectsProvider.getChildren(refsGroup)).find((n) => n.ref === 'HEAD')!;
   const [commitNode] = await objectsProvider.getChildren(headRef);
   assert.equal(commitNode.objectNode?.type, 'commit');
@@ -67,6 +70,17 @@ export async function run(): Promise<void> {
   assert.match(objText, /PART 2  FILE LAYOUT/);
   assert.match(objText, /type         commit/);
   assert.match(objText, /refs here    HEAD -> main/);
+
+  // A link in a decoded view (HEAD -> its commit) opens the target and selects its file in the .git view.
+  const headUri = item.command!.arguments![0] as vscode.Uri;
+  await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(headUri));
+  const links = await vscode.commands.executeCommand<vscode.DocumentLink[]>('vscode.executeLinkProvider', headUri);
+  const headText = vscode.window.activeTextEditor!.document;
+  const commitLink = links.find((l) => headText.getText(l.range) === commitOid)!;
+  assert.equal(commitLink.target?.scheme, 'command');
+  await vscode.commands.executeCommand(commitLink.target!.path, ...JSON.parse(commitLink.target!.query));
+  assert.match(vscode.window.activeTextEditor?.document.getText() ?? '', /type         commit/);
+  assert.deepEqual(api.view.selection.map((n) => n.fullPath), [objNode.fullPath]);
 
   // The .idx and .pack files open decoded.
   const packDir = (await provider.getChildren(objects)).find((n) => n.relPath.endsWith('pack'))!;
@@ -145,11 +159,11 @@ export async function run(): Promise<void> {
   const added = path.join(gitDir, 'refs', 'heads', 'snapshot-test');
   fs.copyFileSync(path.join(gitDir, 'refs', 'heads', 'main'), added);
   await api.tracker.update();
-  assert.equal(api.tracker.provideFileDecoration(vscode.Uri.file(added))?.badge, 'A');
-  assert.equal(api.tracker.provideFileDecoration(vscode.Uri.file(path.join(gitDir, 'refs')))?.badge, '•');
+  assert.equal(api.tracker.provideFileDecoration(treeUri(added))?.badge, 'A');
+  assert.equal(api.tracker.provideFileDecoration(treeUri(path.join(gitDir, 'refs')))?.badge, '•');
   assert.match(api.tracker.message() ?? '', /1 added/);
   await vscode.commands.executeCommand('dotGitExplorer.clearSnapshot');
-  assert.equal(api.tracker.provideFileDecoration(vscode.Uri.file(added)), undefined);
+  assert.equal(api.tracker.provideFileDecoration(treeUri(added)), undefined);
   fs.unlinkSync(added);
   console.log('integration test passed');
 }

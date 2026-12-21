@@ -235,6 +235,9 @@ such as those in a rebase todo list, are resolved and linked too.
 
 So you can go `HEAD` → `refs/heads/main` → commit → tree → blob with clicks alone.
 
+The file a link opens is also **selected and highlighted in the .git view** (the folders above it are
+expanded). For a packed object, that is the `.pack` holding it.
+
 ### Context menu in the .git view
 
 | Menu item | What it does |

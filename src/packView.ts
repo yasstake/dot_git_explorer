@@ -148,6 +148,14 @@ export class PackViewProvider implements vscode.TextDocumentContentProvider, vsc
   }
 }
 
+/** Command behind the links in decoded views: opens the target, then selects its file in the .git view. */
+export const OPEN_LINK_COMMAND = 'dotGitExplorer.openLink';
+
+/** Link target that opens a decoded view through OPEN_LINK_COMMAND. */
+export function linkUri(target: vscode.Uri): vscode.Uri {
+  return vscode.Uri.from({ scheme: 'command', path: OPEN_LINK_COMMAND, query: JSON.stringify([target.toString()]) });
+}
+
 /** Makes object ids clickable in every decoded view: opens the loose object or the packed entry. */
 export class ObjectLinkProvider implements vscode.DocumentLinkProvider {
   static readonly schemes = [
@@ -171,9 +179,9 @@ export class ObjectLinkProvider implements vscode.DocumentLinkProvider {
       const oid = m[0];
       if (!targets.has(oid)) {
         const loc = await locateObject(gitDir, oid, hashLength, packs);
-        targets.set(oid, !loc ? undefined : loc.kind === 'loose'
+        targets.set(oid, !loc ? undefined : linkUri(loc.kind === 'loose'
           ? ObjectViewProvider.uriFor(loc.path, gitDir)
-          : PackViewProvider.entryUri(loc.packPath, loc.offset, gitDir));
+          : PackViewProvider.entryUri(loc.packPath, loc.offset, gitDir)));
       }
       const target = targets.get(oid);
       if (target) {
@@ -202,7 +210,7 @@ async function refNameLinks(doc: vscode.TextDocument, text: string, gitDir: stri
     const target = (await exists(file)) ? file : hasPacked ? packedPath : undefined;
     if (target && vscode.Uri.file(target).path !== doc.uri.path) {
       const link = new vscode.DocumentLink(
-        new vscode.Range(doc.positionAt(m.index), doc.positionAt(m.index + m[0].length)), RefViewProvider.uriFor(target, gitDir));
+        new vscode.Range(doc.positionAt(m.index), doc.positionAt(m.index + m[0].length)), linkUri(RefViewProvider.uriFor(target, gitDir)));
       link.tooltip = target === packedPath ? 'Open packed-refs' : 'Open this ref';
       links.push(link);
     }
