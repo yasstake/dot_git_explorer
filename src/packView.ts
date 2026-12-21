@@ -148,18 +148,37 @@ export class PackViewProvider implements vscode.TextDocumentContentProvider, vsc
   }
 }
 
+/**
+ * A link whose target is filled in only when it is clicked (resolveDocumentLink). VS Code then opens it
+ * itself, so "open to the side" works, and the extension still learns that a link was followed.
+ */
+class ViewLink extends vscode.DocumentLink {
+  constructor(range: vscode.Range, readonly source: vscode.Uri, readonly destination: vscode.Uri) {
+    super(range);
+  }
+}
+
 /** Makes object ids clickable in every decoded view: opens the loose object or the packed entry. */
-export class ObjectLinkProvider implements vscode.DocumentLinkProvider {
+export class ObjectLinkProvider implements vscode.DocumentLinkProvider<ViewLink> {
   static readonly schemes = [
     OBJECT_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PACK_ENTRY_SCHEME, COMMIT_GRAPH_SCHEME, MIDX_SCHEME, REFLOG_SCHEME,
     REV_SCHEME, BITMAP_SCHEME, REF_SCHEME, STATE_SCHEME,
   ];
 
-  async provideDocumentLinks(doc: vscode.TextDocument, token: vscode.CancellationToken): Promise<vscode.DocumentLink[]> {
+  /** onFollow is called when a link is clicked, before VS Code opens it (once per link while the view stays open). */
+  constructor(private readonly onFollow: (source: vscode.Uri, destination: vscode.Uri) => void) {}
+
+  resolveDocumentLink(link: ViewLink): ViewLink {
+    link.target = link.destination;
+    this.onFollow(link.source, link.destination);
+    return link;
+  }
+
+  async provideDocumentLinks(doc: vscode.TextDocument, token: vscode.CancellationToken): Promise<ViewLink[]> {
     const { gitDir } = fromUri(doc.uri);
     const hashLength = await hashLengthFor(gitDir);
     const packs = await listPacks(gitDir);
-    const links: vscode.DocumentLink[] = [];
+    const links: ViewLink[] = [];
     const targets = new Map<string, vscode.Uri | undefined>();
     const re = hashLength === 32 ? /\b[0-9a-f]{64}\b/g : /\b[0-9a-f]{40}\b/g;
     const text = doc.getText();
@@ -177,8 +196,8 @@ export class ObjectLinkProvider implements vscode.DocumentLinkProvider {
       }
       const target = targets.get(oid);
       if (target) {
-        const link = new vscode.DocumentLink(
-          new vscode.Range(doc.positionAt(m.index), doc.positionAt(m.index + oid.length)), target);
+        const link = new ViewLink(
+          new vscode.Range(doc.positionAt(m.index), doc.positionAt(m.index + oid.length)), doc.uri, target);
         link.tooltip = 'Open this object';
         links.push(link);
       }
@@ -191,8 +210,8 @@ export class ObjectLinkProvider implements vscode.DocumentLinkProvider {
 }
 
 /** In ref views, make ref names (refs/heads/main, ...) open that ref's file, or packed-refs. */
-async function refNameLinks(doc: vscode.TextDocument, text: string, gitDir: string): Promise<vscode.DocumentLink[]> {
-  const links: vscode.DocumentLink[] = [];
+async function refNameLinks(doc: vscode.TextDocument, text: string, gitDir: string): Promise<ViewLink[]> {
+  const links: ViewLink[] = [];
   const re = /\brefs\/[^\s()\[\]]+/g;
   const exists = (p: string) => fs.promises.access(p).then(() => true, () => false);
   const packedPath = path.join(gitDir, 'packed-refs');
@@ -201,8 +220,8 @@ async function refNameLinks(doc: vscode.TextDocument, text: string, gitDir: stri
     const file = path.join(gitDir, ...m[0].split('/'));
     const target = (await exists(file)) ? file : hasPacked ? packedPath : undefined;
     if (target && vscode.Uri.file(target).path !== doc.uri.path) {
-      const link = new vscode.DocumentLink(
-        new vscode.Range(doc.positionAt(m.index), doc.positionAt(m.index + m[0].length)), RefViewProvider.uriFor(target, gitDir));
+      const link = new ViewLink(
+        new vscode.Range(doc.positionAt(m.index), doc.positionAt(m.index + m[0].length)), doc.uri, RefViewProvider.uriFor(target, gitDir));
       link.tooltip = target === packedPath ? 'Open packed-refs' : 'Open this ref';
       links.push(link);
     }

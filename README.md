@@ -38,7 +38,7 @@ understanding what each command really does.
   stored field in file order with its offset. Anything computed (resolved deltas, bitmap
   contents) is clearly marked as not stored in the file.
 - **Clickable object ids and ref names** to walk from a ref to a commit, its tree and blobs,
-  whether the objects are loose or packed.
+  whether the objects are loose or packed. The file a link opens is also selected in the `.git` view.
 - **English / 日本語** display, switchable from the globe button on the view title.
 
 ## Install
@@ -200,7 +200,7 @@ git のコマンドは、結局のところ `.git` の中のファイルを読�
   ファイル内の順にオフセット付きで表示します。ビューアーが計算したもの（デルタの復元結果、
   ビットマップの中身など）は「ファイルには保存されていない」と明記します。
 - **オブジェクト ID と ref 名はクリックできるリンク**：ルーズでもパック済みでも、ref から
-  コミット、ツリー、blob へとたどれます。
+  コミット、ツリー、blob へとたどれます。リンクで開いたファイルは `.git` ビューでも選択されます。
 - **作業ディレクトリ**：`.git` ビューの先頭でチェックアウトされたファイルをたどれます。スナップショットボタンで、
   `.git` と同じように追加・変更されたファイルに印が付きます。ツールチップに `git status --short` の記号が出ます。
 - **日本語 / English** 表示。ビュータイトルの地球儀ボタンで切り替えられます。

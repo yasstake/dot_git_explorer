@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.11
+
+- Links in decoded views (object ids, ref names): the file a link opens is now also selected and
+  highlighted in the `.git` view, with the folders above it expanded. For a packed object, that is
+  the `.pack` holding it. The keyboard focus stays in the editor.
+  Opening a link to the side (`Ctrl`+`Alt`+click, `Cmd`+`Option`+click on macOS) works as before.
+
 ## 0.0.10
 
 - `.git` and Git objects views: the **…** menu of the title bar has **Copy as Markdown (as shown)**
