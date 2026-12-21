@@ -20,6 +20,11 @@ export async function run(): Promise<void> {
     assert.ok(names.includes(expected), `missing ${expected}`);
   }
 
+  // The working directory row comes first and lists the checked-out files (without .git).
+  assert.ok(top[0].isWorkRoot, 'working directory row missing');
+  const workFiles = (await provider.getChildren(top[0])).map((n) => path.basename(n.fullPath));
+  assert.ok(workFiles.includes('a.txt') && !workFiles.includes('.git'), `working directory: ${workFiles.join(', ')}`);
+
   const refs = top.find((n) => n.relPath === 'refs')!;
   const heads = (await provider.getChildren(refs)).find((n) => n.relPath.endsWith('heads'))!;
   const branches = await provider.getChildren(heads);

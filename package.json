@@ -7,7 +7,7 @@
     "color": "#242933",
     "theme": "dark"
   },
-  "version": "0.0.6",
+  "version": "0.0.7",
   "publisher": "yasstake",
   "license": "MIT",
   "pricing": "Free",
@@ -185,11 +185,11 @@
       "view/item/context": [
         {
           "command": "dotGitExplorer.revealInOS",
-          "when": "view == dotGitExplorer && viewItem =~ /^gitEntry/"
+          "when": "view == dotGitExplorer && viewItem =~ /^(gitEntry|workEntry\\.(root|dir|file))/"
         },
         {
           "command": "dotGitExplorer.copyPath",
-          "when": "view == dotGitExplorer && viewItem =~ /^gitEntry/"
+          "when": "view == dotGitExplorer && viewItem =~ /^(gitEntry|workEntry)/"
         },
         {
           "command": "dotGitExplorer.openRaw",

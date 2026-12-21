@@ -1,7 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.0.7
 
+- `.git` view: a new **Working directory** row at the top (under each repository when several are
+  shown) lists the checked-out files. Changed, staged, deleted, untracked, ignored and conflicted
+  files are marked with the `git status --short` letters and colors, folders holding changes get a
+  dot, and the row shows how many changes there are. The marks update while files are edited or git
+  commands run. Deleted tracked files stay listed. The status is worked out from the files, `index`,
+  HEAD and the ignore files (`.gitignore`, `info/exclude`, `core.excludesFile`) without running git
+  or rewriting `index`.
 - Git objects view, index group: problems are colored. Red group = checksum mismatch or data that
   cannot be decoded; red entry = the object it records is missing; orange = merge conflict stages
   (the group shows the number of conflicted paths).

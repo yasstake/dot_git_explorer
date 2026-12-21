@@ -1,11 +1,14 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { findGitDirs } from './gitDir';
+import { workTreeOf } from './git/worktreeStatus';
 
 /** A git directory shown in the views, with the label of its root node. */
 export interface Repository {
   gitDir: string;
   label: string;
+  /** The working tree (the folder holding the checked-out files); undefined for a bare repository. */
+  workTree?: string;
 }
 
 const MANUAL_KEY = 'dotGitExplorer.addedRepositories';
@@ -69,17 +72,17 @@ export class Repositories implements vscode.Disposable {
   private async load(): Promise<Repository[]> {
     const out: Repository[] = [];
     const seen = new Set<string>();
-    const push = (gitDir: string, label: string) => {
+    const push = async (gitDir: string, label: string, root: string) => {
       const key = path.resolve(gitDir);
       if (!seen.has(key)) {
         seen.add(key);
-        out.push({ gitDir, label });
+        out.push({ gitDir, label, workTree: await workTreeOf(gitDir, root) });
       }
     };
     const searchFolder = async (folder: string, name: string) => {
       for (const f of await findGitDirs(folder)) {
         const rel = path.relative(folder, f.root);
-        push(f.gitDir, f.where === 'child' ? `${name}/${rel.split(path.sep).join('/')}` : f.where === 'parent' ? path.basename(f.root) : name);
+        await push(f.gitDir, f.where === 'child' ? `${name}/${rel.split(path.sep).join('/')}` : f.where === 'parent' ? path.basename(f.root) : name, f.root);
       }
     };
 
@@ -98,7 +101,7 @@ export class Repositories implements vscode.Disposable {
         const [f] = await findGitDirs(dir, 0);
         if (f) {
           this.activeFileRepo = f.gitDir;
-          push(f.gitDir, path.basename(f.root));
+          await push(f.gitDir, path.basename(f.root), f.root);
         }
       }
     }
