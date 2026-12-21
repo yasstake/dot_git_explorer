@@ -5,7 +5,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
-import { indexModeType, indexTargets } from '../src/git/objectWalk';
+import { indexHealth, indexModeType, indexTargets } from '../src/git/objectWalk';
 
 let repo: string;
 let gitDir: string;
@@ -72,6 +72,34 @@ test('merge conflict: stages 1, 2, 3', async () => {
   const links = (await indexTargets(gitDir))!.filter((l) => !l.cacheTree);
   assert.deepEqual(links.map((l) => `${l.mode} ${l.oid} ${l.stage} ${l.name}`), stageList());
   assert.deepEqual(links.filter((l) => l.name === 'README').map((l) => l.stage), [1, 2, 3]);
+  const h = (await indexHealth(gitDir))!;
+  assert.equal(h.conflictedPaths, 1);
+  assert.equal(h.checksumMismatch, false);
+  git('checkout', '-q', '--theirs', 'README');
+  git('add', 'README');
+  git('commit', '-q', '--no-edit');
+  assert.equal((await indexHealth(gitDir))!.conflictedPaths, 0);
+});
+
+test('health: valid, checksum mismatch, undecodable, skipHash zeros', async () => {
+  const indexPath = path.join(gitDir, 'index');
+  const good = fs.readFileSync(indexPath);
+  try {
+    assert.deepEqual(await indexHealth(gitDir),
+      { entryCount: good.readUInt32BE(8), checksumMismatch: false, badExtensions: [], conflictedPaths: 0 });
+    const bad = Buffer.from(good);
+    bad[bad.length - 1] ^= 0xff;
+    fs.writeFileSync(indexPath, bad);
+    assert.equal((await indexHealth(gitDir))!.checksumMismatch, true);
+    const zeros = Buffer.from(good);
+    zeros.fill(0, zeros.length - 20);
+    fs.writeFileSync(indexPath, zeros);
+    assert.equal((await indexHealth(gitDir))!.checksumMismatch, false);
+    fs.writeFileSync(indexPath, Buffer.from('not an index file at all'));
+    assert.ok((await indexHealth(gitDir))!.unreadable);
+  } finally {
+    fs.writeFileSync(indexPath, good);
+  }
 });
 
 test('mode bits to object type', () => {

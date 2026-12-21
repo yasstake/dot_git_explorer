@@ -155,6 +155,9 @@ The `.git` view shows only real files. Hierarchies built from the *contents* of 
   open the decoded index; expand it to see the root tree of the cache tree (TREE extension, only
   while it is valid) and every entry in file order (path, `blob <id>`, and `stage 1/2/3` during a
   merge conflict). Each entry is a link to the object it records, so a click opens that blob.
+  Problems are colored: the group turns **red** when the file's checksum does not match or part of
+  it cannot be decoded, an entry turns **red** when the object it records is missing, and conflict
+  stages (and the group, with the number of conflicted paths) are **orange**.
 - **Refs → commits → trees → blobs**: every ref, loose or packed. Expand to walk
   ref → commit → tree / parents → sub-trees → blobs; annotated tags lead to their target.
 - **Objects inside packfiles**: each packfile → the objects stored in it, in file order.

@@ -32,6 +32,42 @@ export function indexModeType(mode: number): string {
   }
 }
 
+/** What is wrong (or needs attention) in the index file as a whole. */
+export interface IndexHealth {
+  entryCount: number;
+  /** The file could not be decoded at all (message of the error). */
+  unreadable?: string;
+  /** The stored trailing checksum differs from the computed one (all zeros = index.skipHash, not a problem). */
+  checksumMismatch: boolean;
+  /** Signatures of known extensions that could not be decoded. */
+  badExtensions: string[];
+  /** Paths with merge conflict stages (1, 2, 3). */
+  conflictedPaths: number;
+}
+
+/** Check an index file: decodable, checksum, extensions, conflicts. Undefined when there is no index file. */
+export async function indexHealth(gitDir: string, hashLength = 20): Promise<IndexHealth | undefined> {
+  const buf = await fs.promises.readFile(path.join(gitDir, 'index')).catch(() => undefined);
+  if (!buf) {
+    return undefined;
+  }
+  try {
+    const idx = parseIndex(buf, hashLength);
+    return {
+      entryCount: idx.entryCount,
+      checksumMismatch: !idx.checksumOk && !/^0+$/.test(idx.checksum),
+      badExtensions: idx.extensions.filter((x) => x.decodeError).map((x) => x.signature),
+      conflictedPaths: new Set(idx.entries.filter((e) => e.stage > 0).map((e) => e.path)).size,
+    };
+  } catch (err) {
+    return {
+      entryCount: buf.length >= 12 ? buf.readUInt32BE(8) : 0,
+      unreadable: err instanceof Error ? err.message : String(err),
+      checksumMismatch: false, badExtensions: [], conflictedPaths: 0,
+    };
+  }
+}
+
 /**
  * Objects the index (staging area) points to: the root of the TREE extension (when it is valid),
  * then one link per entry in file order. Undefined when there is no index file.
