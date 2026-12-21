@@ -1,6 +1,7 @@
 import { T } from './git/i18n';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { treeUri } from './treeUri';
 import type { Repositories } from './repositories';
 import {
   describeEntry, FileLink, fileLink, hashLengthFor, isCommitGraph, isIndexFile, isKnownBinary, isLooseObject, isMtimes, isMultiPackIndex, isNestedGitDir, isPackBitmap,
@@ -72,7 +73,7 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
   }
 
   getTreeItem(node: GitNode): vscode.TreeItem {
-    const uri = vscode.Uri.file(node.fullPath);
+    const uri = treeUri(node.fullPath);
 
     if (node.isRoot) {
       const item = new vscode.TreeItem(node.rootLabel!, vscode.TreeItemCollapsibleState.Expanded);
@@ -214,7 +215,7 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
   }
 
   private linkItem(node: GitNode, link: FileLink): vscode.TreeItem {
-    const uri = vscode.Uri.file(node.fullPath);
+    const uri = treeUri(node.fullPath);
     const item = new vscode.TreeItem(uri, vscode.TreeItemCollapsibleState.None);
     const what = link.kind === 'symlink' ? T`symbolic link` : describeEntry(node.relPath) ?? T`path`;
     item.description = `→ ${link.shown}${link.target ? '' : T`  (missing)`}`;

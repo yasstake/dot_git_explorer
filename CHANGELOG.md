@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.6
+
+- `.git` view: colors from VS Code and other extensions (such as the Git extension's dimmed color
+  for ignored files) no longer appear on its rows; only the snapshot marks color them.
+
 ## 0.0.5
 
 - Git objects view: a new **Index (staging area) → blobs** group, next to the refs and packfile

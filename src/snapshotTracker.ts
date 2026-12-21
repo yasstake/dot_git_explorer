@@ -2,6 +2,7 @@
 // command adds or changes afterwards (and the folders holding them) until the snapshot is cleared.
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { TREE_SCHEME, treeUri, treeUriPath } from './treeUri';
 import { T } from './git/i18n';
 import { diffSnapshots, Mark, marksFor, Snapshot, SnapshotDiff, takeSnapshot } from './snapshot';
 
@@ -126,10 +127,10 @@ export class SnapshotTracker implements vscode.FileDecorationProvider, vscode.Di
   }
 
   provideFileDecoration(uri: vscode.Uri): vscode.FileDecoration | undefined {
-    if (uri.scheme !== 'file') {
+    if (uri.scheme !== TREE_SCHEME) {
       return undefined;
     }
-    const m = this.marks.get(uri.fsPath);
+    const m = this.marks.get(treeUriPath(uri));
     if (!m) {
       return undefined;
     }
@@ -183,7 +184,7 @@ export class SnapshotTracker implements vscode.FileDecorationProvider, vscode.Di
 
   private fireDecorations(paths: string[]): void {
     if (paths.length) {
-      this.decoEmitter.fire(paths.map((p) => vscode.Uri.file(p)));
+      this.decoEmitter.fire(paths.map((p) => treeUri(p)));
     }
   }
 
