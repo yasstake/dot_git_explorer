@@ -114,6 +114,8 @@ file under `.git`. Run any git command afterwards and the tree shows what it cha
 - The stop button (**Clear Snapshot**) clears the marks. Take a new snapshot before the next command.
 - A file counts as changed when its size, modification time or inode differs. Git rewrites files
   through a `.lock` file, so even a rewrite with the same content can show as changed.
+- These marks are the only colors in the `.git` view: decorations from VS Code and other
+  extensions (for example the Git extension's color for ignored files) are not applied there.
 
 ### The Git objects (inside files) view: hierarchies read from inside files
 
