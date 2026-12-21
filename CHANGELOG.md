@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.0.5
 
 - Git objects view: a new **Index (staging area) → blobs** group, next to the refs and packfile
   groups. Clicking it opens the decoded `index`; expanding it lists the cache tree root (TREE
