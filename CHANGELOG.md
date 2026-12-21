@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.9
+
+- Working directory: changes are now detected like the files in `.git`: the snapshot button marks
+  files added (`A`) or changed (`M`) in the working directory after it, folders holding changes get
+  `•` / `D`, and the change list includes the working directory. The `git status` letters and colors
+  are no longer shown on the rows; the `git status --short` code moved to the tooltip. Deleted files
+  are no longer listed (the folder they were in is marked `D`). Folders ignored as a whole (such as
+  `node_modules/`) are not watched.
+
 ## 0.0.8
 
 - Git objects view: right-click an item → **Reveal in .git View** selects the file that stores it
