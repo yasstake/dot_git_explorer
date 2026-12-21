@@ -122,6 +122,8 @@ test('a racily clean file (written in the same second as the index) is still com
   const st = fs.statSync(f);
   fs.writeFileSync(f, 'ONE CHANGED\n'); // same size
   fs.utimesSync(f, st.atime, st.mtime); // same time as recorded in the index
+  // The index written in that same second (the commit may have run a second later, which is not racy).
+  fs.utimesSync(path.join(tmp, '.git', 'index'), st.atime, st.mtime);
   const s = await worktreeStatus(tmp, path.join(tmp, '.git'));
   assert.equal(s.files.get('a.txt')?.code, ' M');
 });
