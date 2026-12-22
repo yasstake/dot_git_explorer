@@ -73,7 +73,7 @@ walkthrough (`git init` → `add` → `commit` → `branch` → `merge` → `gc`
 - A **.git** view in the Explorer sidebar.
 - Folder/file tree of the git directory, folders first.
 - Click a file to open it in the editor. Loose objects have an icon for their type
-  (commit, tree, blob, tag), the same icons as in the Git objects view.
+  (commit, tree, blob, tag). Icons are colored by kind, the same way in both views.
 - Click `index` to see the staging area decoded as text: header, every entry with all
   of its fields (ctime/mtime, dev/ino, mode, uid/gid, size, object, flags, path) and byte
   offsets, extensions (TREE, REUC, ... ; unknown ones as a hex dump) and the checksum

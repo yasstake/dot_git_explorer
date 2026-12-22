@@ -71,6 +71,23 @@ export async function run(): Promise<void> {
   assert.match(objText, /type         commit/);
   assert.match(objText, /refs here    HEAD -> main/);
 
+  // Both views show an object, a ref and the index with the same icon and color. ('file' would lose
+  // its color in the .git view: VS Code takes that icon from the file icon theme there.)
+  const iconOf = (i: vscode.TreeItem) => {
+    const icon = i.iconPath as vscode.ThemeIcon;
+    return `${icon.id} ${icon.color?.id}`;
+  };
+  for (const n of [commitNode, treeNode, blobNode]) {
+    const oid = n.objectNode!.oid;
+    const dir = (await provider.getChildren(objects)).find((d) => d.relPath.endsWith(oid.slice(0, 2)))!;
+    const file = (await provider.getChildren(dir)).find((f) => f.relPath.endsWith(oid.slice(2)))!;
+    assert.equal(iconOf(provider.getTreeItem(file)), iconOf(objectsProvider.getTreeItem(n)));
+    assert.match(iconOf(provider.getTreeItem(file)), new RegExp(`^(?!file ).+ dotGitExplorer\\.${n.objectNode!.type}Icon$`));
+  }
+  assert.equal(iconOf(item), iconOf(objectsProvider.getTreeItem(headRef)));
+  assert.equal(iconOf(provider.getTreeItem(top.find((n) => n.relPath === 'index')!)),
+    iconOf(objectsProvider.getTreeItem(groups.find((n) => n.kind === 'index')!)));
+
   // A link in a decoded view (HEAD -> its commit) opens the target and selects its file in the .git view.
   const headUri = item.command!.arguments![0] as vscode.Uri;
   await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(headUri));

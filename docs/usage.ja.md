@@ -91,6 +91,20 @@ VS Code が自動では更新しません。
 - ルーズオブジェクト（`objects/xx/…`）には、オブジェクトの種類（commit・tree・blob・tag）ごとのアイコンが付き、
   説明の先頭にも種類を表示します。**Git objects** ビューも同じアイコンを使います。
 - `index` やパックファイルなど、ほかのバイナリファイルにもそれぞれのアイコンが付きます。
+- アイコンの色は種類を表します。2 つのビューで共通です。
+
+  | 色 | 種類 | 色の ID |
+  | --- | --- | --- |
+  | 青 | commit、commit-graph | `dotGitExplorer.commitIcon` |
+  | 緑 | tree | `dotGitExplorer.treeIcon` |
+  | 水色 | blob | `dotGitExplorer.blobIcon` |
+  | 黄 | 注釈付きタグの tag オブジェクト | `dotGitExplorer.tagIcon` |
+  | 紫 | ref（HEAD、ブランチ、タグ、`packed-refs`）、reflog | `dotGitExplorer.refIcon` |
+  | ピンク | index | `dotGitExplorer.indexIcon` |
+  | ベージュ | パックファイルと付随するファイル（`.idx`、`.rev` など） | `dotGitExplorer.packIcon` |
+
+  フォルダーやほかのファイルには色を付けません（有効な hook の黄色だけは例外です）。色を変えるには、
+  VS Code の設定 `workbench.colorCustomizations` でその ID に色を指定します。
 - **ファイルをクリックすると、そのファイルの解析ビューが開きます**（4 章）。
 - `.git` の下でファイルが作られたり消えたりすると、ツリーは自動で更新されます。
   ビュータイトルの **更新** ボタン（↻）で手動更新もできます。
@@ -128,7 +142,7 @@ index と HEAD に記録された object id、無視されているファイル�
 - 停止ボタン（**スナップショットをクリア**）で印を消します。次のコマンドの前に新しく取り直してください。
 - サイズ・更新日時・inode のどれかが違えば「変更」と判定します。git はファイルを `.lock` ファイル経由で
   書き直すので、内容が同じでも書き直されただけで変更として表示されることがあります。
-- `.git` ビューで色が付くのはこの印だけです。VS Code や他の拡張の装飾（Git 拡張が無視ファイルに付ける
+- `.git` ビューで、アイコンの色のほかに色が付くのはこの印だけです。VS Code や他の拡張の装飾（Git 拡張が無視ファイルに付ける
   薄い色など）はこのビューには付きません。
 
 ### Git objects（ファイルの中身）ビュー：ファイルの中から読み取った階層

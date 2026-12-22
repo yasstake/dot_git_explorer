@@ -23,5 +23,12 @@
   "command.show": "Show the .git View",
   "command.revealInDotGitView": "Reveal in .git View",
   "command.copyMarkdown": "Copy as Markdown (as shown)",
-  "command.copyMarkdownAll": "Copy as Markdown (everything expanded)"
+  "command.copyMarkdownAll": "Copy as Markdown (everything expanded)",
+  "color.commit": "Icon color of commits (commit objects, submodule commits, commit-graph) in the .git and Git objects views.",
+  "color.tree": "Icon color of tree objects in the .git and Git objects views.",
+  "color.blob": "Icon color of blob objects in the .git and Git objects views.",
+  "color.tag": "Icon color of annotated tag objects in the .git and Git objects views.",
+  "color.ref": "Icon color of refs (HEAD, branches, tags, packed-refs) and reflogs in the .git and Git objects views.",
+  "color.index": "Icon color of the index (staging area) in the .git and Git objects views.",
+  "color.pack": "Icon color of packfiles and the files that go with them in the .git and Git objects views."
 }

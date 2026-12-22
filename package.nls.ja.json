@@ -23,5 +23,12 @@
   "command.show": ".git ビューを表示",
   "command.revealInDotGitView": ".git ビューで表示",
   "command.copyMarkdown": "Markdown でコピー（表示どおり）",
-  "command.copyMarkdownAll": "Markdown でコピー（すべて展開）"
+  "command.copyMarkdownAll": "Markdown でコピー（すべて展開）",
+  "color.commit": ".git ビューと Git objects ビューでの、コミット（commit オブジェクト、サブモジュールのコミット、commit-graph）のアイコンの色。",
+  "color.tree": ".git ビューと Git objects ビューでの、tree オブジェクトのアイコンの色。",
+  "color.blob": ".git ビューと Git objects ビューでの、blob オブジェクトのアイコンの色。",
+  "color.tag": ".git ビューと Git objects ビューでの、注釈付きタグ（tag オブジェクト）のアイコンの色。",
+  "color.ref": ".git ビューと Git objects ビューでの、ref（HEAD、ブランチ、タグ、packed-refs）と reflogのアイコンの色。",
+  "color.index": ".git ビューと Git objects ビューでの、index（ステージングエリア）のアイコンの色。",
+  "color.pack": ".git ビューと Git objects ビューでの、パックファイルと付随するファイルのアイコンの色。"
 }

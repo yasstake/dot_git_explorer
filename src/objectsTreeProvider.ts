@@ -2,7 +2,7 @@ import { T } from './git/i18n';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { objectTypeIcon } from './objectIcons';
+import { objectTypeIcon, refIcon, roleIcon } from './objectIcons';
 import type { Repositories } from './repositories';
 import { hashLengthFor } from './gitDir';
 import { listPacks, PackReader } from './git/packFile';
@@ -100,8 +100,8 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
         const h = node.indexHealth;
         const problems = h ? indexProblems(h) : [];
         const broken = !!h && (!!h.unreadable || h.checksumMismatch || h.badExtensions.length > 0);
-        item.iconPath = new vscode.ThemeIcon(broken ? 'error' : 'checklist',
-          broken ? new vscode.ThemeColor(RED) : h?.conflictedPaths ? new vscode.ThemeColor(ORANGE) : undefined);
+        item.iconPath = broken ? new vscode.ThemeIcon('error', new vscode.ThemeColor(RED))
+          : h?.conflictedPaths ? new vscode.ThemeIcon('checklist', new vscode.ThemeColor(ORANGE)) : roleIcon('checklist', 'index');
         item.description = [node.description, ...problems].filter(Boolean).join('  ');
         item.tooltip = [
           T`The index (staging area, .git/index): the cache tree root (TREE extension) and every entry, each linked to the object it records. Click to open the decoded index.`,
@@ -120,7 +120,7 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
       case 'packs': {
         const item = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.Collapsed);
         item.id = `${node.gitDir}#${node.kind}`;
-        item.iconPath = new vscode.ThemeIcon(node.kind === 'refs' ? 'references' : 'package');
+        item.iconPath = node.kind === 'refs' ? roleIcon('references', 'ref') : roleIcon('package', 'pack');
         item.description = node.description;
         item.contextValue = `gitObject.${node.kind}`;
         item.tooltip = node.kind === 'refs'
@@ -131,7 +131,7 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
       case 'ref': {
         const item = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.Collapsed);
         item.id = `${node.gitDir}#ref:${node.ref}`;
-        item.iconPath = new vscode.ThemeIcon(node.ref === 'HEAD' ? 'target' : node.ref!.startsWith('refs/tags/') ? 'tag' : 'git-branch');
+        item.iconPath = refIcon(node.ref!);
         item.description = node.description;
         item.tooltip = `${node.ref}${node.description ? `\n${node.description}` : ''}`;
         item.contextValue = 'gitObject.ref';
@@ -143,7 +143,7 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
       case 'pack': {
         const item = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.Collapsed);
         item.id = `${node.packPath}#pack`;
-        item.iconPath = new vscode.ThemeIcon('package');
+        item.iconPath = roleIcon('package', 'pack');
         item.tooltip = node.packPath;
         item.contextValue = 'gitObject.pack';
         item.command = {
@@ -228,7 +228,7 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
     item.tooltip = [`${type} ${o.oid}`, ...(o.mode ? [`mode ${o.mode}`] : []), ...(o.summary ? [o.summary] : [])].join('\n');
     // Not folder / file icons: these are objects, not entries of a directory.
     // A tree entry with mode 160000 (submodule commit) has type "commit (submodule)".
-    item.iconPath = type.startsWith('commit ') ? new vscode.ThemeIcon('repo') : objectTypeIcon(type);
+    item.iconPath = type.startsWith('commit ') ? roleIcon('repo', 'commit') : objectTypeIcon(type);
     // Index entries: red when the recorded object is missing, orange for a merge conflict stage.
     // (Objects reached from refs keep their usual colors; a submodule commit is never in this repository.)
     if (o.fromIndex && !o.uri && !type.startsWith('commit ')) {
@@ -287,7 +287,7 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
       T`stored data ${e.size} bytes, ${e.inPack} bytes in the pack`,
       ...(base ? [T`base ${base}`] : []),
     ].join('\n');
-    item.iconPath = isDelta ? new vscode.ThemeIcon('diff') : objectTypeIcon(e.typeName);
+    item.iconPath = isDelta ? roleIcon('diff', 'pack') : objectTypeIcon(e.typeName);
     item.contextValue = 'gitObject.packEntry';
     item.command = {
       command: 'vscode.open',
