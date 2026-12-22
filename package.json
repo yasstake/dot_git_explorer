@@ -7,7 +7,7 @@
     "color": "#242933",
     "theme": "dark"
   },
-  "version": "0.0.11",
+  "version": "0.0.12",
   "publisher": "yasstake",
   "license": "MIT",
   "pricing": "Free",
@@ -46,6 +46,78 @@
     "onStartupFinished"
   ],
   "contributes": {
+    "colors": [
+      {
+        "id": "dotGitExplorer.commitIcon",
+        "description": "%color.commit%",
+        "defaults": {
+          "dark": "charts.blue",
+          "light": "charts.blue",
+          "highContrast": "charts.blue",
+          "highContrastLight": "charts.blue"
+        }
+      },
+      {
+        "id": "dotGitExplorer.treeIcon",
+        "description": "%color.tree%",
+        "defaults": {
+          "dark": "charts.green",
+          "light": "charts.green",
+          "highContrast": "charts.green",
+          "highContrastLight": "charts.green"
+        }
+      },
+      {
+        "id": "dotGitExplorer.blobIcon",
+        "description": "%color.blob%",
+        "defaults": {
+          "dark": "#4FC1D9",
+          "light": "#0E7C93",
+          "highContrast": "#4FC1D9",
+          "highContrastLight": "#0E7C93"
+        }
+      },
+      {
+        "id": "dotGitExplorer.tagIcon",
+        "description": "%color.tag%",
+        "defaults": {
+          "dark": "charts.yellow",
+          "light": "charts.yellow",
+          "highContrast": "charts.yellow",
+          "highContrastLight": "charts.yellow"
+        }
+      },
+      {
+        "id": "dotGitExplorer.refIcon",
+        "description": "%color.ref%",
+        "defaults": {
+          "dark": "charts.purple",
+          "light": "charts.purple",
+          "highContrast": "charts.purple",
+          "highContrastLight": "charts.purple"
+        }
+      },
+      {
+        "id": "dotGitExplorer.indexIcon",
+        "description": "%color.index%",
+        "defaults": {
+          "dark": "#F07CC0",
+          "light": "#B8246F",
+          "highContrast": "#F07CC0",
+          "highContrastLight": "#B8246F"
+        }
+      },
+      {
+        "id": "dotGitExplorer.packIcon",
+        "description": "%color.pack%",
+        "defaults": {
+          "dark": "#BFAE8E",
+          "light": "#7A6645",
+          "highContrast": "#BFAE8E",
+          "highContrastLight": "#7A6645"
+        }
+      }
+    ],
     "views": {
       "explorer": [
         {

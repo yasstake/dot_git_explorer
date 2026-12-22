@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.12
+
+- Icon colors: both views now use the same icon and color for the same kind of thing. Blobs in the
+  `.git` view had a different icon, without a color. Refs, HEAD and reflogs (purple), the index
+  (pink), packfiles and the files next to them (beige) and blobs (cyan) are colored too, next to
+  commits (blue), trees (green) and tag objects (yellow). Folders and other files stay uncolored.
+  The colors can be changed with `workbench.colorCustomizations` (`dotGitExplorer.*Icon`).
+
 ## 0.0.11
 
 - Links in decoded views (object ids, ref names): the file a link opens is now also selected and

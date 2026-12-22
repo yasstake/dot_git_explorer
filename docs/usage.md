@@ -92,6 +92,20 @@ The `.git` directory as a tree, folders first.
 - Loose objects (`objects/xx/…`) have an icon for their object type, which is also shown in front of
   the hint: commit, tree, blob or tag. The **Git objects** view uses the same icons.
 - Other binary files such as `index` and packfiles have their own icons.
+- Icon colors show the kind of thing, in both views:
+
+  | Color | Kind | Color id |
+  | --- | --- | --- |
+  | Blue | commit, commit-graph | `dotGitExplorer.commitIcon` |
+  | Green | tree | `dotGitExplorer.treeIcon` |
+  | Cyan | blob | `dotGitExplorer.blobIcon` |
+  | Yellow | annotated tag object | `dotGitExplorer.tagIcon` |
+  | Purple | refs (HEAD, branches, tags, `packed-refs`), reflogs | `dotGitExplorer.refIcon` |
+  | Pink | index | `dotGitExplorer.indexIcon` |
+  | Beige | packfiles and the files next to them (`.idx`, `.rev`, ...) | `dotGitExplorer.packIcon` |
+
+  Folders and other files have no color, except active hooks (yellow). To change a color, set its id
+  in `workbench.colorCustomizations` in the VS Code settings.
 - **Click a file to open its decoded view** (section 4).
 - The tree refreshes by itself when files are created or deleted under `.git`. The **Refresh**
   button (↻) on the view title refreshes it by hand.
@@ -131,7 +145,7 @@ file under `.git`. Run any git command afterwards and the tree shows what it cha
 - The stop button (**Clear Snapshot**) clears the marks. Take a new snapshot before the next command.
 - A file counts as changed when its size, modification time or inode differs. Git rewrites files
   through a `.lock` file, so even a rewrite with the same content can show as changed.
-- These marks are the only colors in the `.git` view: decorations from VS Code and other
+- Apart from the icon colors, these marks are the only colors in the `.git` view: decorations from VS Code and other
   extensions (for example the Git extension's color for ignored files) are not applied there.
 
 ### The Git objects (inside files) view: hierarchies read from inside files

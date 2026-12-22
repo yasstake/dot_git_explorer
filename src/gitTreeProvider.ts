@@ -16,14 +16,13 @@ import { RefViewProvider } from './refView';
 import { stateFileSpec, StateKind } from './git/stateFiles';
 import { StateViewProvider } from './stateView';
 import { readLooseObjectType } from './git/objects';
-import { objectTypeIcon } from './objectIcons';
+import { objectTypeIcon, refIcon, roleIcon } from './objectIcons';
 import { describeStatus, workUri, WorktreeTracker } from './worktreeTracker';
 
 const STATE_ICONS: Partial<Record<StateKind, string>> = {
   config: 'settings-gear', description: 'note', exclude: 'eye-closed', attributes: 'symbol-property', sparse: 'filter',
   hook: 'zap', message: 'comment', todo: 'checklist', bisectLog: 'search', shallow: 'fold', alternates: 'link',
-  keep: 'lock', promisor: 'cloud-download', patch: 'diff', mbox: 'mail', pathLink: 'link', infoPacks: 'package',
-  infoRefs: 'references', graphChain: 'layers', authorScript: 'person', socket: 'plug', cookie: 'pulse',
+  keep: 'lock', promisor: 'cloud-download', patch: 'diff', mbox: 'mail', pathLink: 'link', graphChain: 'layers', authorScript: 'person', socket: 'plug', cookie: 'pulse',
 };
 /**
  * A node in the tree: a repository root (one per workspace folder), or a real file or folder
@@ -137,7 +136,7 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
           title: 'Open Decoded Index',
           arguments: [IndexViewProvider.uriFor(node.fullPath, node.gitDir), { preview: true }],
         };
-        item.iconPath = new vscode.ThemeIcon('list-flat');
+        item.iconPath = roleIcon('checklist', 'index');
         item.contextValue = 'gitEntry.file.index';
       } else if (isLooseObject(node.relPath)) {
         // Show the zlib-compressed object decoded; the raw file is still available from the context menu.
@@ -161,7 +160,7 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
             { preview: true },
           ],
         };
-        item.iconPath = new vscode.ThemeIcon(isIdx ? 'list-ordered' : 'package');
+        item.iconPath = roleIcon(isIdx ? 'list-ordered' : 'package', 'pack');
         item.contextValue = isIdx ? 'gitEntry.file.packIndex' : 'gitEntry.file.pack';
       } else if (isRevIndex(node.relPath) || isPackBitmap(node.relPath)) {
         const isRev = isRevIndex(node.relPath);
@@ -173,7 +172,7 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
             { preview: true },
           ],
         };
-        item.iconPath = new vscode.ThemeIcon(isRev ? 'arrow-swap' : 'symbol-array');
+        item.iconPath = roleIcon(isRev ? 'arrow-swap' : 'symbol-array', 'pack');
         item.contextValue = isRev ? 'gitEntry.file.rev' : 'gitEntry.file.bitmap';
       } else if (isCommitGraph(node.relPath) || isMultiPackIndex(node.relPath)) {
         const isGraph = isCommitGraph(node.relPath);
@@ -185,10 +184,11 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
             { preview: true },
           ],
         };
-        item.iconPath = new vscode.ThemeIcon(isGraph ? 'git-merge' : 'library');
+        item.iconPath = isGraph ? roleIcon('git-merge', 'commit') : roleIcon('library', 'pack');
         item.contextValue = isGraph ? 'gitEntry.file.commitGraph' : 'gitEntry.file.midx';
       } else if (isRefFile(node.relPath)) {
         // Shown decoded with where it leads (the Git objects view walks commit -> tree -> blob).
+        item.iconPath = refIcon(node.relPath.split(path.sep).join('/').replace(/^worktrees\/[^/]+\//, ''));
         item.contextValue = 'gitEntry.file.ref';
         if (node.link?.kind === 'symref') {
           item.description = `→ ${node.link.shown}${node.link.target ? '' : T`  (no commit yet)`}`;
@@ -206,7 +206,7 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
           title: 'Open Decoded Reflog',
           arguments: [ReflogViewProvider.uriFor(node.fullPath, node.gitDir), { preview: true }],
         };
-        item.iconPath = new vscode.ThemeIcon('history');
+        item.iconPath = roleIcon('history', 'ref');
         item.contextValue = 'gitEntry.file.reflog';
       } else if (stateFileSpec(node.relPath) || isMtimes(node.relPath)) {
         // Small text files (config, hooks, messages, rebase / cherry-pick / bisect state, ...) and .mtimes,
@@ -217,7 +217,10 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
           title: 'Open Decoded File',
           arguments: [StateViewProvider.uriFor(node.fullPath, node.gitDir), { preview: true }],
         };
-        item.iconPath = new vscode.ThemeIcon(spec ? STATE_ICONS[spec.kind] ?? 'file-text' : 'clock');
+        item.iconPath = !spec ? roleIcon('clock', 'pack')
+          : spec.kind === 'infoPacks' ? roleIcon('package', 'pack')
+          : spec.kind === 'infoRefs' ? roleIcon('references', 'ref')
+          : new vscode.ThemeIcon(STATE_ICONS[spec.kind] ?? 'file-text');
         if (spec?.kind === 'hook' && !node.relPath.endsWith('.sample')) {
           item.iconPath = new vscode.ThemeIcon('zap', new vscode.ThemeColor('charts.yellow'));
         }
