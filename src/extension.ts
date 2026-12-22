@@ -151,6 +151,8 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
   // Links followed in decoded views ("from to"). VS Code opens them; when the editor changes that way,
   // the file is selected in the .git view. Kept, because a second click on a link is not reported again.
   const followed = new Set<string>();
+  /** The followed view whose file is still to be selected, because the .git view was not shown. */
+  let selectWhenShown: vscode.Uri | undefined;
   let activeView = vscode.window.activeTextEditor?.document.uri.toString();
 
   context.subscriptions.push(
@@ -229,6 +231,15 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
         followed.add(`${source.toString()} ${to}`);
       }),
     ),
+    view.onDidChangeVisibility(({ visible }) => {
+      const uri = selectWhenShown;
+      if (visible && uri) {
+        selectWhenShown = undefined;
+        if (uri.toString() === activeView) {
+          void selectAfterShowing(uri); // still the view being read
+        }
+      }
+    }),
     vscode.window.onDidChangeActiveTextEditor((editor) => {
       if (!editor) {
         return; // between two editors, or a tab without text
@@ -333,11 +344,26 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
 
   /** Select the file a decoded view was made from. The keyboard focus stays in the editor, to go on reading. */
   async function selectFileOfView(uri: vscode.Uri): Promise<void> {
+    if (!view.visible) {
+      // Selecting a row would open the view and replace the side bar in use: wait until the view is shown.
+      selectWhenShown = uri;
+      return;
+    }
+    selectWhenShown = undefined;
     try {
       await revealInGitView(vscode.Uri.file(uri.path).fsPath, false, false, false);
     } catch (err) {
       // The view is open; only the row could not be selected (e.g. the file was packed meanwhile).
       console.warn(`Dot Git Explorer: cannot select ${uri.path} in the .git view`, err);
+    }
+  }
+
+  /** A tree that has just been shown may ignore a selection made before its rows exist: repeat it until it is applied. */
+  async function selectAfterShowing(uri: vscode.Uri): Promise<void> {
+    const before = view.selection[0];
+    for (let i = 0; i < 10 && view.visible && activeView === uri.toString() && view.selection[0] === before; i++) {
+      await selectFileOfView(uri);
+      await new Promise((resolve) => setTimeout(resolve, 200));
     }
   }
 
@@ -393,7 +419,7 @@ const MARKDOWN_MAX_ROWS = 5000;
 const WELCOMED_KEY = 'dotGitExplorer.welcomed';
 
 /**
- * Right after installation the views are at the bottom of the Explorer, often collapsed, and easy to miss:
+ * Right after installation the views are behind a new Activity Bar icon that is easy to miss:
  * the first time the extension runs, open the .git view, or say why nothing can be shown and offer the fix.
  */
 async function welcomeOnFirstRun(context: vscode.ExtensionContext, repos: Repositories, addRepository: () => Promise<void>): Promise<void> {
@@ -405,13 +431,13 @@ async function welcomeOnFirstRun(context: vscode.ExtensionContext, repos: Reposi
   if (found.length > 0) {
     await vscode.commands.executeCommand('dotGitExplorer.focus');
     void vscode.window.showInformationMessage(
-      T`Dot Git Explorer: the .git view in the Explorer shows ${found.map((r) => r.label).join(', ')}. Click a file to see it decoded.`);
+      T`Dot Git Explorer: the .git view (Dot Git Explorer icon in the Activity Bar) shows ${found.map((r) => r.label).join(', ')}. Click a file to see it decoded.`);
     return;
   }
   const openFolder = T`Open Folder…`;
   const choose = T`Choose a Repository Folder…`;
   const answer = await vscode.window.showInformationMessage(
-    T`Dot Git Explorer is installed. Open a folder that is a git repository (or contains one) to see its .git in the Explorer.`,
+    T`Dot Git Explorer is installed. Open a folder that is a git repository (or contains one) to see its .git from the Dot Git Explorer icon in the Activity Bar.`,
     openFolder, choose);
   if (answer === openFolder) {
     await vscode.commands.executeCommand('workbench.action.files.openFolder');

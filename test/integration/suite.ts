@@ -89,6 +89,12 @@ export async function run(): Promise<void> {
     iconOf(objectsProvider.getTreeItem(groups.find((n) => n.kind === 'index')!)));
 
   // A link in a decoded view (HEAD -> its commit) opens the target and selects its file in the .git view.
+  // While the .git view is not shown, the side bar in use stays; the file is selected once the view is shown.
+  await vscode.commands.executeCommand('workbench.view.explorer');
+  for (let i = 0; i < 50 && api.view.visible; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.equal(api.view.visible, false, 'the .git view must not be in the Explorer');
   const headUri = item.command!.arguments![0] as vscode.Uri;
   await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(headUri));
   // (executeLinkProvider resolves the links, as a click does; VS Code then opens the target.)
@@ -97,6 +103,9 @@ export async function run(): Promise<void> {
   const commitLink = links.find((l) => headDoc.getText(l.range) === commitOid)!;
   assert.equal(commitLink.target?.scheme, 'dotgit-object');
   await vscode.commands.executeCommand('vscode.open', commitLink.target, vscode.ViewColumn.Beside);
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  assert.equal(api.view.visible, false, 'following a link must not switch the side bar');
+  await vscode.commands.executeCommand('dotGitExplorer.show');
   for (let i = 0; i < 50 && api.view.selection[0]?.fullPath !== objNode.fullPath; i++) {
     await new Promise((resolve) => setTimeout(resolve, 100)); // selected after the editor has changed
   }

@@ -45,7 +45,7 @@ the repository that file is in).
 
 1. In VS Code, open your git repository with **File → Open Folder…** (macOS: **File → Open…**),
    or run `code .` in the repository from a terminal.
-2. On its first run the extension opens the **.git** view in the Explorer and tells you which
+2. On its first run the extension opens the **.git** view (Dot Git Explorer icon in the Activity Bar) and tells you which
    repositories it found. With no folder open, it shows a message with **Open Folder…** and
    **Choose a Repository Folder…** buttons.
 3. If nothing shows, run **Dot Git Explorer: Show the .git View** from the Command Palette
@@ -68,16 +68,17 @@ A repository elsewhere can be added with the folder button on the **.git** view 
 ### Finding the views
 
 1. Open a git repository folder (or a folder that contains one) with **File → Open Folder**.
-2. Open the **Explorer** in the Activity Bar (`Ctrl+Shift+E` / `Cmd+Shift+E`).
-3. Two sections are added at the bottom of the Explorer sidebar:
+2. Click the **Dot Git Explorer** icon (a folder with branches) in the Activity Bar at the left edge.
+3. The side bar shows two sections:
    - **.git**
    - **Git objects (inside files)**
 
-Click a section header to expand it. Collapsing the other sections (Folders, Outline, Timeline)
-gives it more room. You can drag a header to reorder the sections or move a view to another sidebar.
+Click a section header to expand it. Collapsing the other one gives it
+more room. You can drag a header to reorder the sections, or drop it on another icon, such as the
+Explorer, or on the secondary side bar to see it next to your files.
 
-If you can't see them, right-click any section header in the Explorer and make sure **.git** and
-**Git objects (inside files)** are checked (see also [section 8](#8-troubleshooting)).
+If you can't see the icon, right-click the Activity Bar and make sure **Dot Git Explorer** is checked.
+If a section is missing, right-click a section header and check **.git** and **Git objects (inside files)** (see also [section 8](#8-troubleshooting)).
 
 In a multi-root workspace there is one root node per repository. Worktrees (where `.git` is a
 file containing `gitdir: …`) and submodules work too.
@@ -486,13 +487,14 @@ Things to notice:
 ## 8. Troubleshooting
 
 **I can't find the .git view**
-Right-click any section header in the Explorer (Folders, Outline, ...) and check **.git**.
+Right-click the Activity Bar and check **Dot Git Explorer**, or run
+**Dot Git Explorer: Show the .git View** from the Command Palette.
 Running `View: Reset View Locations` from the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`)
 puts all views back where they started.
 
 **I installed it but nothing shows**
 Follow [Right after installing](#right-after-installing) in section 2: check that a folder is open
-and the **.git** section in the Explorer is expanded, then try **Developer: Reload Window**.
+and the **.git** section under the Dot Git Explorer icon is expanded, then try **Developer: Reload Window**.
 
 **It says "No git repository was found ..."**
 There is no repository in the open folders, two levels below them, or above them. Use

@@ -7,7 +7,7 @@
     "color": "#242933",
     "theme": "dark"
   },
-  "version": "0.0.12",
+  "version": "0.0.13",
   "publisher": "yasstake",
   "license": "MIT",
   "pricing": "Free",
@@ -118,8 +118,17 @@
         }
       }
     ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "dotGitExplorerContainer",
+          "title": "Dot Git Explorer",
+          "icon": "images/activitybar.svg"
+        }
+      ]
+    },
     "views": {
-      "explorer": [
+      "dotGitExplorerContainer": [
         {
           "id": "dotGitExplorer",
           "name": "%view.files%",

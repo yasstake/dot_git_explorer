@@ -25,7 +25,7 @@ understanding what each command really does.
 
 ## Highlights
 
-- **Two views in the Explorer sidebar**: `.git` (the real files and folders) and
+- **Its own icon in the Activity Bar**, with two views: `.git` (the real files and folders) and
   **Git objects (inside files)** (index entries → blobs, refs → commits → trees → blobs, and the
   objects stored in each packfile). Right-click an item in Git objects → **Reveal in .git View**
   to jump to the file that stores it. The **…** menu of each view copies the view as Markdown
@@ -52,8 +52,8 @@ Extensions view → `…` menu → **Install from VSIX…** (or run
 
 1. Open a folder that is a git repository (or contains one) with **File → Open Folder…**, or run
    `code .` in the repository. Sub-folders of a repository, a `.git` folder itself and bare repositories work too.
-2. In the Explorer sidebar, open the **.git** view. On the first run the extension opens it for you;
-   later, run **Dot Git Explorer: Show the .git View** from the Command Palette.
+2. Click the **Dot Git Explorer** icon in the Activity Bar (left edge) to open the **.git** view. On the
+   first run the extension opens it for you. You can also run **Dot Git Explorer: Show the .git View** from the Command Palette.
    A repository that isn't found can be added with **Choose a Repository Folder…** on the view title.
 3. Click a file to open its decoded view. Right-click → **Open Raw File** shows the stored bytes.
 
@@ -70,7 +70,7 @@ walkthrough (`git init` → `add` → `commit` → `branch` → `merge` → `gc`
 
 ## All features
 
-- A **.git** view in the Explorer sidebar.
+- A **.git** view behind the Dot Git Explorer icon in the Activity Bar.
 - Folder/file tree of the git directory, folders first.
 - Click a file to open it in the editor. Loose objects have an icon for their type
   (commit, tree, blob, tag). Icons are colored by kind, the same way in both views.
@@ -188,7 +188,7 @@ git のコマンドは、結局のところ `.git` の中のファイルを読�
 
 ### 主な機能
 
-- **エクスプローラーに 2 つのビュー**：`.git`（実在するファイルとフォルダー）と、
+- **アクティビティバーの専用アイコンに 2 つのビュー**：`.git`（実在するファイルとフォルダー）と、
   **Git objects（ファイルの中身）**（index のエントリ → blob、ref → コミット → ツリー → blob、各パックファイルに格納されたオブジェクト）。
   Git objects の項目を右クリック →「.git ビューで表示」で、それを保存しているファイルへジャンプできます。
   各ビューの **…** メニューから、ビューを Markdown でコピーできます（表示どおり／すべて展開）。
@@ -216,8 +216,8 @@ git のコマンドは、結局のところ `.git` の中のファイルを読�
 
 1. **ファイル → フォルダーを開く…** で git リポジトリ（またはそれを含むフォルダー）を開きます。リポジトリのフォルダーで
    `code .` と実行しても開けます。リポジトリのサブフォルダー、`.git` フォルダーそのもの、ベアリポジトリでも表示します。
-2. エクスプローラーのサイドバーで **.git** ビューを開きます。初回は拡張が自動で開きます。2 回目以降はコマンドパレットで
-   **Dot Git Explorer: .git ビューを表示** を実行します。見つからないリポジトリは、ビュータイトルの
+2. 左端のアクティビティバーの **Dot Git Explorer** アイコンをクリックして **.git** ビューを開きます。初回は拡張が自動で開きます。
+   コマンドパレットの **Dot Git Explorer: .git ビューを表示** でも開けます。見つからないリポジトリは、ビュータイトルの
    「リポジトリのフォルダーを選ぶ…」で追加できます。
 3. ファイルをクリックするとデコード表示が開きます。右クリック →「生のファイルを開く」で保存されたバイト列を表示します。
 

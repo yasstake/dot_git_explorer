@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.13
+
+- The `.git` and Git objects views moved from the Explorer to their own **Dot Git Explorer** icon in
+  the Activity Bar. They no longer show up whenever the Explorer is opened, have the full height of the
+  side bar, and one click on the icon brings them back. To have them in the Explorer as before, drag
+  their headers onto the Explorer icon.
+- Following a link in a decoded view no longer switches the side bar when the `.git` view is not
+  shown; the file is selected when you open the view.
+
 ## 0.0.12
 
 - Icon colors: both views now use the same icon and color for the same kind of thing. Blobs in the

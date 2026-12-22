@@ -1173,10 +1173,10 @@ export const JA: Record<string, string> = {
   "Dot Git Explorer: no .git directory was found in or above {0}.": "Dot Git Explorer: {0} とその上下のフォルダーに .git ディレクトリが見つかりません。",
   "Dot Git Explorer: no repository folder was added by hand.": "Dot Git Explorer: 手動で追加したリポジトリのフォルダーはありません。",
   "Repository folder to stop showing": "表示をやめるリポジトリのフォルダー",
-  "Dot Git Explorer: the .git view in the Explorer shows {0}. Click a file to see it decoded.": "Dot Git Explorer: エクスプローラーの「.git」ビューに {0} を表示しました。ファイルをクリックすると解析ビューが開きます。",
+  "Dot Git Explorer: the .git view (Dot Git Explorer icon in the Activity Bar) shows {0}. Click a file to see it decoded.": "Dot Git Explorer: 「.git」ビュー（アクティビティバーの Dot Git Explorer アイコン）に {0} を表示しました。ファイルをクリックすると解析ビューが開きます。",
   "Open Folder…": "フォルダーを開く…",
   "Choose a Repository Folder…": "リポジトリのフォルダーを選ぶ…",
-  "Dot Git Explorer is installed. Open a folder that is a git repository (or contains one) to see its .git in the Explorer.": "Dot Git Explorer をインストールしました。git リポジトリのフォルダー（またはリポジトリを含むフォルダー）を開くと、エクスプローラーに .git の中身が表示されます。",
+  "Dot Git Explorer is installed. Open a folder that is a git repository (or contains one) to see its .git from the Dot Git Explorer icon in the Activity Bar.": "Dot Git Explorer をインストールしました。git リポジトリのフォルダー（またはリポジトリを含むフォルダー）を開くと、アクティビティバーの Dot Git Explorer アイコンから .git の中身を見られます。",
   // src/graphView.ts
   "Could not decode {0}\n\n{1}\n": "{0} を解析できませんでした\n\n{1}\n",
   // src/objectsTreeProvider.ts
