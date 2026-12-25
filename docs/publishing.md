@@ -36,8 +36,8 @@ so the old `vsce login` + PAT flow is not used here.
 ## A. Upload a .vsix by hand
 
 ```sh
-npm install
-npx @vscode/vsce package        # builds dot-git-explorer-<version>.vsix
+npm ci --ignore-scripts
+npx --no -- vsce package        # the version in package-lock.json; builds dot-git-explorer-<version>.vsix
 ```
 
 1. Optional: try it locally with `code --install-extension dot-git-explorer-<version>.vsix`.
@@ -51,7 +51,8 @@ The Marketplace verifies the upload; it usually appears within a few minutes.
 ## B. Publish from GitHub Actions with Trusted Publishing (OIDC)
 
 The workflow gets a short-lived credential from GitHub's OIDC token, so no secret is stored
-in the repository. Needs `@vscode/vsce` 4.0.0 or later (Node.js 22 or later).
+in the repository. Needs `@vscode/vsce` 4.0.0 or later (Node.js 22 or later);
+`package.json` pins the version.
 
 1. On the [publisher management page](https://marketplace.visualstudio.com/manage), open the
    publisher, select **Trusted Publishing**, expand **Create**, and enter:
@@ -79,9 +80,9 @@ in the repository. Needs `@vscode/vsce` 4.0.0 or later (Node.js 22 or later).
          - uses: actions/setup-node@v4
            with:
              node-version: 22
-         - run: npm ci
+         - run: npm ci --ignore-scripts
          - run: npm test
-         - run: npx @vscode/vsce publish --oidc
+         - run: npx --no -- vsce publish --oidc
    ```
 
 3. Bump `version` in `package.json` and `CHANGELOG.md`, merge, then run the workflow

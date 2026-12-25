@@ -35,10 +35,21 @@ jobs:
           git config --global user.name "CI"
           git config --global user.email "ci@example.invalid"
           git config --global init.defaultBranch main
-      - run: npm ci
+      # Nothing here needs the install scripts of the packages.
+      - run: npm ci --ignore-scripts
+      # For the log: a new report about a development package marks this step, but does not stop the build.
+      - name: Audit the npm packages
+        continue-on-error: true
+        run: |
+          result=0
+          echo "== npm audit (known vulnerabilities and malicious versions)"
+          npm audit || result=1
+          echo "== npm audit signatures (packages are what the registry published)"
+          npm audit signatures || result=1
+          exit $result
       - run: npm test
       - name: Package
-        run: npx --yes @vscode/vsce package --out "dot-git-explorer-${{ steps.version.outputs.version }}.vsix"
+        run: npx --no -- vsce package --out "dot-git-explorer-${{ steps.version.outputs.version }}.vsix"
       - name: Release notes from CHANGELOG.md
         run: |
           awk -v v="${{ steps.version.outputs.version }}" '
