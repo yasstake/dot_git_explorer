@@ -7,7 +7,7 @@
     "color": "#242933",
     "theme": "dark"
   },
-  "version": "0.1.1",
+  "version": "0.2.0",
   "publisher": "yasstake",
   "license": "MIT",
   "pricing": "Free",
@@ -214,6 +214,21 @@
         "icon": "$(list-unordered)"
       },
       {
+        "command": "dotGitExplorer.enableCompareMode",
+        "title": "%command.enableCompareMode%",
+        "category": "Dot Git Explorer",
+        "icon": "$(split-horizontal)"
+      },
+      {
+        "command": "dotGitExplorer.disableCompareMode",
+        "title": "%command.disableCompareMode%",
+        "category": "Dot Git Explorer",
+        "icon": {
+          "light": "images/compare-on-light.svg",
+          "dark": "images/compare-on-dark.svg"
+        }
+      },
+      {
         "command": "dotGitExplorer.compareWithSnapshot",
         "title": "%command.compareWithSnapshot%",
         "category": "Dot Git Explorer"
@@ -286,6 +301,16 @@
           "command": "dotGitExplorer.showSnapshotChanges",
           "when": "view == dotGitExplorer && dotGitExplorer.tracking",
           "group": "navigation@2"
+        },
+        {
+          "command": "dotGitExplorer.enableCompareMode",
+          "when": "view == dotGitExplorer && dotGitExplorer.tracking && !dotGitExplorer.compareMode",
+          "group": "navigation@3"
+        },
+        {
+          "command": "dotGitExplorer.disableCompareMode",
+          "when": "view == dotGitExplorer && dotGitExplorer.tracking && dotGitExplorer.compareMode",
+          "group": "navigation@3"
         },
         {
           "command": "dotGitExplorer.selectLanguage",
@@ -400,6 +425,14 @@
         {
           "command": "dotGitExplorer.copyObjectsMarkdownAll",
           "when": "false"
+        },
+        {
+          "command": "dotGitExplorer.enableCompareMode",
+          "when": "dotGitExplorer.tracking && !dotGitExplorer.compareMode"
+        },
+        {
+          "command": "dotGitExplorer.disableCompareMode",
+          "when": "dotGitExplorer.tracking && dotGitExplorer.compareMode"
         }
       ]
     },

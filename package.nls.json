@@ -16,6 +16,8 @@
   "command.startSnapshot": "Take Snapshot (color files changed after this)",
   "command.clearSnapshot": "Clear Snapshot (stop tracking changes)",
   "command.compareWithSnapshot": "Compare with Snapshot",
+  "command.enableCompareMode": "Turn On Compare Mode (click a changed file to compare it with the snapshot)",
+  "command.disableCompareMode": "Turn Off Compare Mode (click opens files as usual)",
   "command.showSnapshotChanges": "List Changes Since Snapshot",
   "view.welcome.noFolder": "Open a folder that is a git repository (or contains one) to see its .git here.\n[Open Folder…](command:workbench.action.files.openFolder)\n[Choose a Repository Folder…](command:dotGitExplorer.addRepository)",
   "view.welcome.objects": "Shown when the .git view above finds a repository.",

@@ -206,6 +206,11 @@ export class SnapshotTracker implements vscode.FileDecorationProvider, vscode.Di
         list.filter((rel) => !neverChanges(rel)).map((rel) => ({ gitDir: t.gitDir, rel, sign }))));
   }
 
+  /** Whether a file in a git dir is marked as changed (`M`) and its contents can be compared with the snapshot. */
+  hasChanged(file: string): boolean {
+    return this.comparable().some(({ gitDir, rel, sign }) => sign === 'M' && path.join(gitDir, ...rel.split('/')) === file);
+  }
+
   /** Every change as text with what it means, removed files included (they are no longer in the tree). */
   async report(): Promise<string> {
     if (!this.takenAt) {

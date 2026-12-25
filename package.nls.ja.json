@@ -16,6 +16,8 @@
   "command.startSnapshot": "スナップショットを取る（この後に変化したファイルを色付け）",
   "command.clearSnapshot": "スナップショットをクリア（変化の追跡をやめる）",
   "command.compareWithSnapshot": "スナップショットと比較",
+  "command.enableCompareMode": "比較モードをオンにする（変化したファイルのクリックで、スナップショットと比較）",
+  "command.disableCompareMode": "比較モードをオフにする（クリックで通常の表示を開く）",
   "command.showSnapshotChanges": "スナップショットからの変化を一覧表示",
   "view.welcome.noFolder": "git リポジトリのフォルダー（またはリポジトリを含むフォルダー）を開くと、ここに .git の中身が表示されます。\n[フォルダーを開く…](command:workbench.action.files.openFolder)\n[リポジトリのフォルダーを選ぶ…](command:dotGitExplorer.addRepository)",
   "view.welcome.objects": "上の .git ビューがリポジトリを見つけると表示されます。",
