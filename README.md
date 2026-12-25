@@ -1,5 +1,7 @@
 # Dot Git Explorer
 
+![Dot Git Explorer画面](https://github.com/yasstake/dot_git_explorer/blob/main/images/git_explorer.gif?raw=true "")
+
 **English** | [日本語](#日本語) · User guide: [English](docs/usage.md) / [日本語](docs/usage.ja.md)
 
 See what git actually stores. Dot Git Explorer shows every file in your repository's `.git`
