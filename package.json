@@ -435,6 +435,10 @@
     "@types/node": "^22.20.8",
     "@types/vscode": "^1.85.0",
     "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "4.1.1",
     "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "minimatch": "11.0.12"
   }
 }

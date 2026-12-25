@@ -26,11 +26,12 @@ jobs:
           git config --global user.name "CI"
           git config --global user.email "ci@example.invalid"
           git config --global init.defaultBranch main
-      - run: npm ci
+      # Nothing here needs the install scripts of the packages.
+      - run: npm ci --ignore-scripts
       - run: npm test
       - name: Package the extension
         if: matrix.os == 'ubuntu-latest'
-        run: npx --yes @vscode/vsce package --out dot-git-explorer-${{ github.sha }}.vsix
+        run: npx --no -- vsce package --out dot-git-explorer-${{ github.sha }}.vsix
       - name: Keep the .vsix as a download of this run
         if: matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@v4
