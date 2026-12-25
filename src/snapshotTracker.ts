@@ -7,6 +7,9 @@ import { T } from './git/i18n';
 import { diffSnapshots, Mark, marksFor, Snapshot, SnapshotDiff, takeSnapshot, takeWorktreeSnapshot } from './snapshot';
 import { WORK_SCHEME, workUri } from './worktreeTracker';
 import { hashLengthFor } from './gitDir';
+import { changeNotes } from './changeNotes';
+import { commonDirOf } from './git/gitPaths';
+import { neverChanges, SavedContents } from './savedContents';
 
 const POLL_MS = 2000;
 
@@ -16,7 +19,11 @@ interface Tracked {
   gitDir: string;
   work: boolean;
   before: Snapshot;
+  /** The files as last seen, to notice a file that changes again. */
+  last: Snapshot;
   diff: SnapshotDiff;
+  /** Git dirs only: contents at the snapshot of the files git rewrites. In memory, never on disk. */
+  saved?: SavedContents;
 }
 
 export class SnapshotTracker implements vscode.FileDecorationProvider, vscode.Disposable {
@@ -29,9 +36,14 @@ export class SnapshotTracker implements vscode.FileDecorationProvider, vscode.Di
   private readonly filesEmitter = new vscode.EventEmitter<void>();
   readonly onDidAddOrRemoveFiles = this.filesEmitter.event;
 
+  /** Fires when any file changed again, or tracking starts or stops. */
+  private readonly contentsEmitter = new vscode.EventEmitter<void>();
+  readonly onDidChangeContents = this.contentsEmitter.event;
+
   private tracked: Tracked[] = [];
   private marks = new Map<string, Mark>(); // by row URI (scheme + full path)
-  private takenAt: Date | undefined;
+  /** When the snapshot was taken; undefined while there is none. */
+  takenAt: Date | undefined;
   private timer: NodeJS.Timeout | undefined;
   private running: Promise<void> | undefined;
   private again = false;
@@ -45,16 +57,19 @@ export class SnapshotTracker implements vscode.FileDecorationProvider, vscode.Di
     this.decoEmitter.dispose();
     this.stateEmitter.dispose();
     this.filesEmitter.dispose();
+    this.contentsEmitter.dispose();
   }
 
   async start(gitDirs: string[], workTrees: { workTree: string; gitDir: string }[] = []): Promise<void> {
     const tracked: Tracked[] = [];
     const empty = () => ({ added: [], modified: [], deleted: [] });
-    for (const gitDir of gitDirs) {
-      tracked.push({ root: gitDir, gitDir, work: false, before: await takeSnapshot(gitDir), diff: empty() });
+    for (const gitDir of await rootsToTrack(gitDirs)) {
+      const before = await takeSnapshot(gitDir);
+      tracked.push({ root: gitDir, gitDir, work: false, before, last: before, diff: empty(), saved: await SavedContents.save(gitDir, before) });
     }
     for (const w of workTrees) {
-      tracked.push({ root: w.workTree, gitDir: w.gitDir, work: true, before: await snap(w.workTree, w.gitDir, true), diff: empty() });
+      const before = await snap(w.workTree, w.gitDir, true);
+      tracked.push({ root: w.workTree, gitDir: w.gitDir, work: true, before, last: before, diff: empty() });
     }
     const old = [...this.marks.keys()];
     this.tracked = tracked;
@@ -63,6 +78,7 @@ export class SnapshotTracker implements vscode.FileDecorationProvider, vscode.Di
     this.fireDecorations(old);
     await vscode.commands.executeCommand('setContext', 'dotGitExplorer.tracking', true);
     this.stateEmitter.fire();
+    this.contentsEmitter.fire();
     this.stopTimer();
     this.timer = setInterval(() => void this.update(), POLL_MS);
   }
@@ -77,6 +93,7 @@ export class SnapshotTracker implements vscode.FileDecorationProvider, vscode.Di
     this.fireDecorations(old);
     await vscode.commands.executeCommand('setContext', 'dotGitExplorer.tracking', false);
     this.stateEmitter.fire();
+    this.contentsEmitter.fire();
     if (hadFileChanges) {
       this.filesEmitter.fire();
     }
@@ -104,6 +121,7 @@ export class SnapshotTracker implements vscode.FileDecorationProvider, vscode.Di
   private async compare(): Promise<void> {
     const marks = new Map<string, Mark>();
     let changed = false;
+    let contentsChanged = false;
     let filesAddedOrRemoved = false;
     for (const t of this.tracked) {
       const now = await snap(t.root, t.gitDir, t.work);
@@ -111,6 +129,9 @@ export class SnapshotTracker implements vscode.FileDecorationProvider, vscode.Di
         return; // cleared while walking
       }
       const diff = diffSnapshots(t.before, now);
+      const sinceLast = diffSnapshots(t.last, now);
+      contentsChanged ||= sinceLast.added.length + sinceLast.modified.length + sinceLast.deleted.length > 0;
+      t.last = now;
       const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
       if (!same(diff.added, t.diff.added) || !same(diff.deleted, t.diff.deleted)) {
         filesAddedOrRemoved = true;
@@ -123,6 +144,9 @@ export class SnapshotTracker implements vscode.FileDecorationProvider, vscode.Di
         const full = rel ? path.join(t.root, ...rel.split('/')) : t.root;
         marks.set((t.work ? workUri(full) : treeUri(full)).toString(), m);
       }
+    }
+    if (contentsChanged) {
+      this.contentsEmitter.fire();
     }
     if (!changed) {
       return;
@@ -170,18 +194,31 @@ export class SnapshotTracker implements vscode.FileDecorationProvider, vscode.Di
     return T`Tracking changes since the snapshot at ${time}: ${n('added')} added, ${n('modified')} changed, ${n('deleted')} removed`;
   }
 
-  /** Every change as text, removed files included (they are no longer in the tree). */
-  report(): string {
+  /** What the snapshot remembers of the git dir a file is in. */
+  savedFor(file: string): SavedContents | undefined {
+    return this.tracked.find((t) => t.saved && (file + path.sep).startsWith(t.root + path.sep))?.saved;
+  }
+
+  /** Changed files whose contents can be compared with the snapshot (not objects and packs, which never change). */
+  comparable(): { gitDir: string; rel: string; sign: string }[] {
+    return this.tracked.filter((t) => !t.work).flatMap((t) =>
+      ([['A', t.diff.added], ['M', t.diff.modified], ['D', t.diff.deleted]] as const).flatMap(([sign, list]) =>
+        list.filter((rel) => !neverChanges(rel)).map((rel) => ({ gitDir: t.gitDir, rel, sign }))));
+  }
+
+  /** Every change as text with what it means, removed files included (they are no longer in the tree). */
+  async report(): Promise<string> {
     if (!this.takenAt) {
       return T`No snapshot. Press the snapshot button, run a git command, and the files it touches are coloured.`;
     }
     const lines = [T`Changes in .git and the working directory since the snapshot at ${this.takenAt.toLocaleString()}`, ''];
     for (const t of this.tracked) {
+      const notes = t.saved ? await changeNotes(t.gitDir, t.diff, t.saved.source) : undefined;
       lines.push(t.work ? T`${t.root} (working directory)` : t.root);
       const section = (title: string, list: string[], sign: string) => {
         lines.push(`  ${title} (${list.length})`);
         for (const p of list) {
-          lines.push(`    ${sign} ${p}`);
+          lines.push(`    ${sign} ${p}`, ...(notes?.get(p) ?? []).map((n) => `        ${n}`));
         }
       };
       section(T`Added`, t.diff.added, 'A');
@@ -204,6 +241,15 @@ export class SnapshotTracker implements vscode.FileDecorationProvider, vscode.Di
       this.timer = undefined;
     }
   }
+}
+
+/**
+ * A linked worktree writes its objects and branches to the main git dir, so that is tracked too.
+ * A git dir inside another one (worktrees/<name>, modules/<name>) is covered by the outer one.
+ */
+async function rootsToTrack(gitDirs: string[]): Promise<string[]> {
+  const all = [...new Set([...gitDirs, ...(await Promise.all(gitDirs.map(commonDirOf)))])];
+  return all.filter((d) => !all.some((other) => other !== d && d.startsWith(other + path.sep)));
 }
 
 async function snap(root: string, gitDir: string, work: boolean): Promise<Snapshot> {

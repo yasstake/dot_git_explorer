@@ -192,6 +192,29 @@ export async function run(): Promise<void> {
   assert.equal(api.tracker.provideFileDecoration(treeUri(added))?.badge, 'A');
   assert.equal(api.tracker.provideFileDecoration(treeUri(path.join(gitDir, 'refs')))?.badge, '•');
   assert.match(api.tracker.message() ?? '', /1 added/);
+
+  // Compare with Snapshot: a file changed afterwards, decoded as it was and as it is, without writing anything.
+  const orig = path.join(gitDir, 'description');
+  const text0 = fs.readFileSync(orig, 'utf8');
+  fs.writeFileSync(orig, 'changed after the snapshot\n');
+  await api.tracker.update();
+  const listing = () => (fs.readdirSync(gitDir, { recursive: true }) as string[]).sort().join('\n');
+  const listed = listing();
+  await vscode.commands.executeCommand('dotGitExplorer.compareWithSnapshot', { fullPath: orig, gitDir });
+  const tab = vscode.window.tabGroups.activeTabGroup.activeTab?.input as vscode.TabInputTextDiff;
+  assert.ok(tab instanceof vscode.TabInputTextDiff, 'no diff editor');
+  const sideText = async (uri: vscode.Uri) => (await vscode.workspace.openTextDocument(uri)).getText();
+  assert.ok((await sideText(tab.original)).includes(text0.trim()));
+  assert.match(await sideText(tab.modified), /changed after the snapshot/);
+  await vscode.commands.executeCommand('dotGitExplorer.showSnapshotChanges');
+  const list = vscode.window.activeTextEditor!.document;
+  assert.ok(!list.isUntitled && !list.isDirty, 'the list of changes must not ask to be saved');
+  assert.match(list.getText(), /M description\n +- .*\n +\+ changed after the snapshot/);
+  const changeLinks = await vscode.commands.executeCommand<vscode.DocumentLink[]>('vscode.executeLinkProvider', list.uri, 100);
+  assert.ok(changeLinks.some((l) => l.target?.scheme === 'command' && l.target.path === 'dotGitExplorer.compareWithSnapshot'));
+  assert.equal(listing(), listed);
+  fs.writeFileSync(orig, text0);
+
   await vscode.commands.executeCommand('dotGitExplorer.clearSnapshot');
   assert.equal(api.tracker.provideFileDecoration(treeUri(added)), undefined);
   fs.unlinkSync(added);

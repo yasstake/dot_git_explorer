@@ -6,6 +6,7 @@ VS Code に依存しない純粋な Node モジュール。拡張側（ツリー
 |---|---|
 | `objects.ts` | loose object の zlib 展開、`commit` / `tree` / `blob` / `tag` のパース、`objects/xx/yyyy` パス ⇄ oid 変換 |
 | `gitPaths.ts` | object と ref の置き場所の解決：linked worktree の共通 git ディレクトリ（`commondir`）と、借用元の object ストア（`objects/info/alternates`、連鎖も） |
+| `fileSource.ts` | 読み取り元の切り替え：ディスク、またはスナップショットがメモリに保持した中身 |
 | `refs.ts` | `HEAD`・loose refs・`packed-refs` の読み取り、symbolic ref の解決、oid → ラベル（`HEAD -> main`, `tag: v1` など）|
 | `looseObjectFile.ts` | loose object ファイルをオフセット付きでバイト順に分解し、全フィールドを表示するテキストに整形（拡張のビューはこれを使う）|
 | `packIndex.ts` | pack index（.idx v1/v2）のデコードと表示、oid の二分探索 |

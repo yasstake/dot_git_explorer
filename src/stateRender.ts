@@ -4,6 +4,7 @@ import { T } from './git/i18n';
 import * as fs from 'fs';
 import * as path from 'path';
 import { parseConfig } from './git/configFile';
+import { DISK, FileSource } from './git/fileSource';
 import { commonDirOf } from './git/gitPaths';
 import { formatMtimes, parseMtimes } from './git/mtimesFile';
 import { listPacks } from './git/packFile';
@@ -16,14 +17,16 @@ import { hashLengthFor, isMtimes } from './gitDir';
 const MAX_DESCRIBED = 500;
 
 /** Decode one file of the git dir as text (no VS Code dependency, used by tests too). */
-export async function renderStateFile(gitDir: string, filePath: string): Promise<string> {
+export async function renderStateFile(gitDir: string, filePath: string, files: FileSource = DISK): Promise<string> {
   const rel = path.relative(gitDir, filePath);
-  const st = await fs.promises.lstat(filePath);
-  if (!st.isFile() && !st.isSymbolicLink()) {
-    // A socket (fsmonitor--daemon.ipc) or FIFO: reading it would block or fail, and it holds nothing.
-    return formatSpecialFile(rel, st.isSocket() ? 'socket' : st.isFIFO() ? 'fifo' : 'other');
+  if (files === DISK) {
+    const st = await fs.promises.lstat(filePath);
+    if (!st.isFile() && !st.isSymbolicLink()) {
+      // A socket (fsmonitor--daemon.ipc) or FIFO: reading it would block or fail, and it holds nothing.
+      return formatSpecialFile(rel, st.isSocket() ? 'socket' : st.isFIFO() ? 'fifo' : 'other');
+    }
   }
-  const buf = await fs.promises.readFile(filePath);
+  const buf = await files.read(filePath);
   const hashLength = await hashLengthFor(gitDir);
   if (isMtimes(rel)) {
     const base = filePath.replace(/\.mtimes$/, '');
@@ -40,9 +43,9 @@ export async function renderStateFile(gitDir: string, filePath: string): Promise
     return formatMtimes(parseMtimes(buf, idx?.objectCount), { name: rel, oids: idx?.oids, packChecksum });
   }
   const ctx: StateContext = { fileDir: path.dirname(filePath), hexLength: hashLength * 2 };
-  ctx.mode = (await fs.promises.stat(filePath)).mode;
+  ctx.mode = await files.mode(filePath);
   try {
-    const cfg = parseConfig(await fs.promises.readFile(path.join(await commonDirOf(gitDir), 'config')));
+    const cfg = parseConfig(await files.read(path.join(await commonDirOf(gitDir), 'config')));
     const cc = cfg.entries.filter((e) => e.fullKey === 'core.commentchar' || e.fullKey === 'core.commentstring').pop()?.value;
     if (cc && cc !== 'auto') {
       ctx.commentChar = cc;

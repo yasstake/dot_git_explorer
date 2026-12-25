@@ -142,7 +142,14 @@ file under `.git`. Run any git command afterwards and the tree shows what it cha
 | `D` | Folder from which files were removed |
 
 - The line at the top of the view counts added / changed / removed files.
-- The list button (**List Changes Since Snapshot**) shows every change, removed files included.
+- The list button (**List Changes Since Snapshot**) shows every change, removed files included, and what
+  it means: the commit a ref pointed to before and now, the type of new objects, changed `index` entries,
+  new reflog lines, the pack a loose object went to. Click a path to compare that file.
+- Right-click a file → **Compare with Snapshot** shows it decoded, as it was at the snapshot (left) and as
+  it is now (right). Objects and packs are not compared: they are only added or removed, never changed.
+  Files of the working directory are not compared either.
+- The contents are kept in memory only (up to 8 MB per file, 64 MB in all); nothing is written to disk.
+  They are gone when the snapshot is cleared or the window is reloaded.
 - The stop button (**Clear Snapshot**) clears the marks. Take a new snapshot before the next command.
 - A file counts as changed when its size, modification time or inode differs. Git rewrites files
   through a `.lock` file, so even a rewrite with the same content can show as changed.

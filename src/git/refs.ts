@@ -3,6 +3,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { DISK, FileSource } from './fileSource';
 import { commonDirOf, isPerWorktreeRef } from './gitPaths';
 import { isOid } from './objects';
 
@@ -18,9 +19,9 @@ export interface Ref {
   source: 'loose' | 'packed';
 }
 
-async function readText(file: string): Promise<string | undefined> {
+async function readText(files: FileSource, file: string): Promise<string | undefined> {
   try {
-    return await fs.promises.readFile(file, 'utf8');
+    return (await files.read(file)).toString('utf8');
   } catch {
     return undefined;
   }
@@ -70,12 +71,13 @@ interface RefStore {
   gitDir: string;
   commonDir: string;
   packed: Map<string, Ref>;
+  files: FileSource;
 }
 
-async function openRefStore(gitDir: string): Promise<RefStore> {
+async function openRefStore(gitDir: string, files = DISK): Promise<RefStore> {
   const commonDir = await commonDirOf(gitDir);
-  const text = (await readText(path.join(commonDir, 'packed-refs'))) ?? '';
-  return { gitDir, commonDir, packed: new Map(parsePackedRefs(text).map((r) => [r.name, r])) };
+  const text = (await readText(files, path.join(commonDir, 'packed-refs'))) ?? '';
+  return { gitDir, commonDir, files, packed: new Map(parsePackedRefs(text).map((r) => [r.name, r])) };
 }
 
 /** The file a ref is read from: its loose file, or packed-refs. */
@@ -87,7 +89,7 @@ export function refFilePath(gitDir: string, commonDir: string, name: string, sou
 /** Raw content of a ref: either an oid or "ref: <target>". */
 async function readRefValue(store: RefStore, name: string):
   Promise<{ oid?: string; symbolicTarget?: string; source: 'loose' | 'packed' } | undefined> {
-  const text = await readText(refFilePath(store.gitDir, store.commonDir, name, 'loose'));
+  const text = await readText(store.files, refFilePath(store.gitDir, store.commonDir, name, 'loose'));
   if (text !== undefined) {
     const v = text.trim();
     if (v.startsWith('ref:')) {
@@ -209,8 +211,8 @@ export interface RefStep {
  * HEAD (loose, ref: refs/heads/main) -> refs/heads/main (packed, <oid>).
  * The last step has `oid` set, or neither field when the target does not exist yet.
  */
-export async function resolveRefChain(gitDir: string, name: string): Promise<{ steps: RefStep[]; missing?: string }> {
-  const store = await openRefStore(gitDir);
+export async function resolveRefChain(gitDir: string, name: string, files = DISK): Promise<{ steps: RefStep[]; missing?: string }> {
+  const store = await openRefStore(gitDir, files);
   const steps: RefStep[] = [];
   let cur: string | undefined = name;
   for (let depth = 0; cur && depth < 10; depth++) {
