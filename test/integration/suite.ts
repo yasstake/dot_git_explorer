@@ -112,6 +112,15 @@ export async function run(): Promise<void> {
   assert.match(vscode.window.activeTextEditor?.document.getText() ?? '', /type         commit/);
   assert.deepEqual(api.view.selection.map((n) => n.fullPath), [objNode.fullPath]);
 
+  // An object id in the decoded index opens the staged blob.
+  const indexUri = provider.getTreeItem(top.find((n) => n.relPath === 'index')!).command!.arguments![0] as vscode.Uri;
+  const indexDoc = await vscode.workspace.openTextDocument(indexUri);
+  const indexLinks = await vscode.commands.executeCommand<vscode.DocumentLink[]>('vscode.executeLinkProvider', indexUri, 1000);
+  const helloOid = 'ce013625030ba8dba906f756967f9e9ca394464a'; // the blob "hello\n" (a.txt)
+  const blobLink = indexLinks.find((l) => indexDoc.getText(l.range) === helloOid);
+  assert.ok(blobLink?.target, 'the blob id in the index must be a link');
+  assert.match((await vscode.workspace.openTextDocument(blobLink.target)).getText(), /type         blob/);
+
   // The .idx and .pack files open decoded.
   const packDir = (await provider.getChildren(objects)).find((n) => n.relPath.endsWith('pack'))!;
   for (const node of await provider.getChildren(packDir)) {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- Object ids in the decoded `index` are links too, as in the other decoded views: Cmd/Ctrl+click one to
+  open the staged blob.
+
 ## 0.1.0
 
 - **Compare with Snapshot**: after taking a snapshot, right-click a file in the `.git` view to see its
