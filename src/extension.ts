@@ -13,6 +13,7 @@ import { refreshAllViews, withPurpose } from './purposeWrap';
 import { commonDirOf } from './git/gitPaths';
 import { Locale, setLocale } from './git/i18n';
 import { SnapshotTracker } from './snapshotTracker';
+import { CHANGES_SCHEME, changesUri, compareWithSnapshot, SNAPSHOT_SCHEME, SnapshotViewProvider } from './snapshotView';
 import { WorktreeTracker } from './worktreeTracker';
 import { Repositories } from './repositories';
 import { copyViewAsMarkdown, ExpansionTracker } from './copyViewMarkdown';
@@ -151,6 +152,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
   const reflogView = new ReflogViewProvider();
   const refView = new RefViewProvider();
   const stateView = new StateViewProvider();
+  const snapshotView = new SnapshotViewProvider(tracker);
 
   // Links followed in decoded views ("from to"). VS Code opens them; when the editor changes that way,
   // the file is selected in the .git view. Kept, because a second click on a link is not reported again.
@@ -202,9 +204,15 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     vscode.commands.registerCommand('dotGitExplorer.clearSnapshot', () => tracker.clear()),
     vscode.commands.registerCommand('dotGitExplorer.showSnapshotChanges', async () => {
       await tracker.update();
-      const doc = await vscode.workspace.openTextDocument({ content: tracker.report(), language: 'plaintext' });
+      const doc = await vscode.workspace.openTextDocument(changesUri((await provider.getGitDirs())[0] ?? ''));
       await vscode.window.showTextDocument(doc, { preview: true });
     }),
+    vscode.commands.registerCommand('dotGitExplorer.compareWithSnapshot', (node: { fullPath: string; gitDir: string }) =>
+      compareWithSnapshot(tracker, node.fullPath, node.gitDir)),
+    snapshotView,
+    ...registerView(SNAPSHOT_SCHEME, snapshotView),
+    vscode.workspace.registerTextDocumentContentProvider(CHANGES_SCHEME, snapshotView),
+    vscode.languages.registerDocumentLinkProvider({ scheme: CHANGES_SCHEME }, snapshotView),
     provider,
     indexView,
     ...registerView(INDEX_SCHEME, indexView),
@@ -304,6 +312,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
         provider.refresh();
         objectsProvider.refresh();
         refreshAllViews();
+        snapshotView.refresh();
         showTrackingMessage();
       }
     }),

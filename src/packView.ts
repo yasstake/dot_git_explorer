@@ -15,6 +15,7 @@ import { COMMIT_GRAPH_SCHEME, MIDX_SCHEME } from './graphView';
 import { ObjectViewProvider, OBJECT_SCHEME } from './objectView';
 import { REFLOG_SCHEME } from './reflogView';
 import { REF_SCHEME, RefViewProvider } from './refView';
+import { CHANGES_SCHEME, SNAPSHOT_SCHEME } from './snapshotView';
 import { STATE_SCHEME } from './stateView';
 
 export const PACK_INDEX_SCHEME = 'dotgit-idx';
@@ -163,7 +164,7 @@ class ViewLink extends vscode.DocumentLink {
 export class ObjectLinkProvider implements vscode.DocumentLinkProvider<ViewLink> {
   static readonly schemes = [
     OBJECT_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PACK_ENTRY_SCHEME, COMMIT_GRAPH_SCHEME, MIDX_SCHEME, REFLOG_SCHEME,
-    REV_SCHEME, BITMAP_SCHEME, REF_SCHEME, STATE_SCHEME,
+    REV_SCHEME, BITMAP_SCHEME, REF_SCHEME, STATE_SCHEME, SNAPSHOT_SCHEME, CHANGES_SCHEME,
   ];
 
   /** onFollow is called when a link is clicked, before VS Code opens it (once per link while the view stays open). */

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.0
+
+- **Compare with Snapshot**: after taking a snapshot, right-click a file in the `.git` view to see its
+  decoded contents at the snapshot next to those now: which entries of `index` changed, where a branch
+  or `HEAD` moved, what was added to a reflog, `config`, ... The "now" side follows further changes.
+- The list of changes says what each change means: the commit a ref pointed to before and points to now,
+  the type and summary of new objects, changed `index` entries, new reflog lines, and the pack a removed
+  loose object went to. Object ids are links, and the path of a changed file opens the comparison.
+- The snapshot keeps the contents of the files git rewrites in memory only (up to 8 MB per file, 64 MB in
+  all) and never writes to disk. They are gone when the snapshot is cleared or the window is reloaded.
+- The list of changes is a read-only view that updates itself; closing it no longer asks to save it.
+- Snapshot in a linked worktree: objects and branches written to the main git dir are included.
+
 ## 0.0.14
 
 - Linked worktrees (`git worktree add`): opening one now shows the branches, tags and objects it shares

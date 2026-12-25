@@ -1,8 +1,7 @@
 import { T } from './git/i18n';
 import * as fs from 'fs';
-import * as path from 'path';
 import * as vscode from 'vscode';
-import { formatCommitGraph, parseCommitGraph } from './git/commitGraph';
+import { renderCommitGraph } from './fileRender';
 import { formatMultiPackIndex, parseMultiPackIndex } from './git/multiPackIndex';
 
 export const COMMIT_GRAPH_SCHEME = 'dotgit-commitgraph';
@@ -21,25 +20,9 @@ export class GraphViewProvider implements vscode.TextDocumentContentProvider {
   async provideTextDocumentContent(uri: vscode.Uri): Promise<string> {
     const filePath = vscode.Uri.file(uri.path).fsPath;
     try {
-      const buf = await fs.promises.readFile(filePath);
-      if (uri.scheme === MIDX_SCHEME) {
-        return formatMultiPackIndex(parseMultiPackIndex(buf));
-      }
-      const g = parseCommitGraph(buf);
-      // A split graph names its base graphs; read their commit ids so parent positions can be named.
-      let baseOids: string[] | undefined;
-      if (g.baseGraphs.length) {
-        try {
-          baseOids = [];
-          for (const b of g.baseGraphs) {
-            const base = parseCommitGraph(await fs.promises.readFile(path.join(path.dirname(filePath), `graph-${b}.graph`)));
-            baseOids.push(...base.oids);
-          }
-        } catch {
-          baseOids = undefined;
-        }
-      }
-      return formatCommitGraph(g, { baseOids });
+      return uri.scheme === MIDX_SCHEME
+        ? formatMultiPackIndex(parseMultiPackIndex(await fs.promises.readFile(filePath)))
+        : await renderCommitGraph(filePath);
     } catch (err) {
       return T`Could not decode ${filePath}\n\n${err instanceof Error ? err.message : String(err)}\n`;
     }

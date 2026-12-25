@@ -7,7 +7,7 @@
     "color": "#242933",
     "theme": "dark"
   },
-  "version": "0.0.14",
+  "version": "0.1.0",
   "publisher": "yasstake",
   "license": "MIT",
   "pricing": "Free",
@@ -214,6 +214,11 @@
         "icon": "$(list-unordered)"
       },
       {
+        "command": "dotGitExplorer.compareWithSnapshot",
+        "title": "%command.compareWithSnapshot%",
+        "category": "Dot Git Explorer"
+      },
+      {
         "command": "dotGitExplorer.addRepository",
         "title": "%command.addRepository%",
         "category": "Dot Git Explorer",
@@ -310,6 +315,11 @@
       ],
       "view/item/context": [
         {
+          "command": "dotGitExplorer.compareWithSnapshot",
+          "when": "view == dotGitExplorer && dotGitExplorer.tracking && viewItem =~ /^gitEntry\\.file(\\.(index|commitGraph|midx|reflog|ref|text)(\\.link)?)?$/",
+          "group": "0_snapshot"
+        },
+        {
           "command": "dotGitExplorer.revealInOS",
           "when": "view == dotGitExplorer && viewItem =~ /^(gitEntry|workEntry\\.(root|dir|file))/"
         },
@@ -335,6 +345,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "dotGitExplorer.compareWithSnapshot",
+          "when": "false"
+        },
         {
           "command": "dotGitExplorer.revealInOS",
           "when": "false"
