@@ -1,13 +1,13 @@
 import { T } from './git/i18n';
-import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { objectTypeIcon, refIcon, roleIcon } from './objectIcons';
 import type { Repositories } from './repositories';
 import { hashLengthFor } from './gitDir';
+import { commonDirOf } from './git/gitPaths';
 import { listPacks, PackReader } from './git/packFile';
 import { IndexHealth, ObjectLink, indexHealth, indexTargets, objectChildren } from './git/objectWalk';
-import { listRefs, resolveRefChain } from './git/refs';
+import { listRefs, refFilePath, resolveRefChain } from './git/refs';
 import { describeObject, locateObject } from './git/store';
 import { IndexViewProvider } from './indexView';
 import { ObjectViewProvider } from './objectView';
@@ -136,7 +136,7 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
         item.tooltip = `${node.ref}${node.description ? `\n${node.description}` : ''}`;
         item.contextValue = 'gitObject.ref';
         item.command = {
-          command: 'vscode.open', title: 'Open Ref', arguments: [RefViewProvider.uriFor(refFilePath(node.gitDir, node.ref!), node.gitDir), { preview: true }],
+          command: 'vscode.open', title: 'Open Ref', arguments: [RefViewProvider.uriFor(node.filePath!, node.gitDir), { preview: true }],
         };
         return item;
       }
@@ -209,9 +209,10 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
   }
 
   private async listRefNodes(gitDir: string): Promise<ObjectsNode[]> {
-    const refs = await listRefs(gitDir);
+    const [refs, commonDir] = await Promise.all([listRefs(gitDir), commonDirOf(gitDir)]);
     return refs.map((r) => new ObjectsNode('ref', gitDir, r.name, r.name, undefined, undefined, undefined,
-      `${r.symbolicTarget ? `→ ${r.symbolicTarget}  ` : ''}${r.oid ? r.oid.slice(0, 12) : T`(no commit yet)`}${r.source === 'packed' ? '  (packed-refs)' : ''}`));
+      `${r.symbolicTarget ? `→ ${r.symbolicTarget}  ` : ''}${r.oid ? r.oid.slice(0, 12) : T`(no commit yet)`}${r.source === 'packed' ? '  (packed-refs)' : ''}`,
+      refFilePath(gitDir, commonDir, r.name, r.source)));
   }
 
   private async repos(): Promise<ObjectsNode[]> {
@@ -318,12 +319,6 @@ export class ObjectsTreeProvider implements vscode.TreeDataProvider<ObjectsNode>
   }
 }
 
-/** The file a ref is read from: its loose file, else packed-refs. */
-function refFilePath(gitDir: string, ref: string): string {
-  const loose = path.join(gitDir, ...ref.split('/'));
-  return fs.existsSync(loose) ? loose : path.join(gitDir, 'packed-refs');
-}
-
 /**
  * The file or folder of .git that holds what a node of this view shows: the loose object file or the
  * .pack holding an object, the ref file (or packed-refs), the index file, ...
@@ -336,11 +331,11 @@ export async function fileOfNode(node: ObjectsNode): Promise<string | undefined>
     case 'index':
       return node.filePath;
     case 'refs':
-      return path.join(node.gitDir, 'refs');
+      return path.join(await commonDirOf(node.gitDir), 'refs');
     case 'packs':
-      return path.join(node.gitDir, 'objects', 'pack');
+      return path.join(await commonDirOf(node.gitDir), 'objects', 'pack');
     case 'ref':
-      return refFilePath(node.gitDir, node.ref!);
+      return node.filePath;
     case 'pack':
     case 'packEntry':
       return node.packPath;

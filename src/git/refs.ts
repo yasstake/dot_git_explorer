@@ -3,6 +3,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { commonDirOf, isPerWorktreeRef } from './gitPaths';
 import { isOid } from './objects';
 
 export interface Ref {
@@ -64,10 +65,29 @@ async function walkLooseRefs(gitDir: string, dir: string, out: string[]): Promis
   }
 }
 
+/** A linked worktree has its own HEAD and a few refs; the others and packed-refs are in the main git dir. */
+interface RefStore {
+  gitDir: string;
+  commonDir: string;
+  packed: Map<string, Ref>;
+}
+
+async function openRefStore(gitDir: string): Promise<RefStore> {
+  const commonDir = await commonDirOf(gitDir);
+  const text = (await readText(path.join(commonDir, 'packed-refs'))) ?? '';
+  return { gitDir, commonDir, packed: new Map(parsePackedRefs(text).map((r) => [r.name, r])) };
+}
+
+/** The file a ref is read from: its loose file, or packed-refs. */
+export function refFilePath(gitDir: string, commonDir: string, name: string, source: 'loose' | 'packed'): string {
+  return source === 'packed' ? path.join(commonDir, 'packed-refs')
+    : path.join(isPerWorktreeRef(name) ? gitDir : commonDir, ...name.split('/'));
+}
+
 /** Raw content of a ref: either an oid or "ref: <target>". */
-async function readRefValue(gitDir: string, name: string, packed: Map<string, Ref>):
+async function readRefValue(store: RefStore, name: string):
   Promise<{ oid?: string; symbolicTarget?: string; source: 'loose' | 'packed' } | undefined> {
-  const text = await readText(path.join(gitDir, name));
+  const text = await readText(refFilePath(store.gitDir, store.commonDir, name, 'loose'));
   if (text !== undefined) {
     const v = text.trim();
     if (v.startsWith('ref:')) {
@@ -75,20 +95,20 @@ async function readRefValue(gitDir: string, name: string, packed: Map<string, Re
     }
     return { oid: isOid(v) ? v : undefined, source: 'loose' };
   }
-  const p = packed.get(name);
+  const p = store.packed.get(name);
   return p ? { oid: p.oid, source: 'packed' } : undefined;
 }
 
 /** Follow symbolic refs (bounded, to avoid loops). */
-async function resolve(gitDir: string, name: string, packed: Map<string, Ref>): Promise<Ref | undefined> {
-  const first = await readRefValue(gitDir, name, packed);
+async function resolve(store: RefStore, name: string): Promise<Ref | undefined> {
+  const first = await readRefValue(store, name);
   if (!first) {
     return undefined;
   }
   const ref: Ref = { name, source: first.source, symbolicTarget: first.symbolicTarget, oid: first.oid };
   let target = first.symbolicTarget;
   for (let depth = 0; target && depth < 5; depth++) {
-    const next = await readRefValue(gitDir, target, packed);
+    const next = await readRefValue(store, target);
     if (!next) {
       break; // e.g. HEAD -> refs/heads/main on a fresh repo with no commits
     }
@@ -104,22 +124,27 @@ async function resolve(gitDir: string, name: string, packed: Map<string, Ref>): 
  * (ORIG_HEAD, FETCH_HEAD's first line is not handled, MERGE_HEAD, CHERRY_PICK_HEAD).
  */
 export async function listRefs(gitDir: string): Promise<Ref[]> {
-  const packedList = parsePackedRefs((await readText(path.join(gitDir, 'packed-refs'))) ?? '');
-  const packed = new Map(packedList.map(r => [r.name, r]));
+  const store = await openRefStore(gitDir);
+  const { packed, commonDir } = store;
 
-  const looseNames: string[] = [];
-  await walkLooseRefs(gitDir, 'refs', looseNames);
+  let looseNames: string[] = [];
+  await walkLooseRefs(commonDir, 'refs', looseNames);
+  if (commonDir !== gitDir) {
+    const own: string[] = [];
+    await walkLooseRefs(gitDir, 'refs', own);
+    looseNames = [...looseNames.filter((n) => !isPerWorktreeRef(n)), ...own.filter(isPerWorktreeRef)];
+  }
   const names = new Set<string>([...packed.keys(), ...looseNames]);
 
   const result: Ref[] = [];
   for (const pseudo of ['HEAD', 'ORIG_HEAD', 'MERGE_HEAD', 'CHERRY_PICK_HEAD']) {
-    const r = await resolve(gitDir, pseudo, packed);
+    const r = await resolve(store, pseudo);
     if (r) {
       result.push(r);
     }
   }
   for (const name of [...names].sort()) {
-    const r = await resolve(gitDir, name, packed);
+    const r = await resolve(store, name);
     if (r) {
       const p = packed.get(name);
       if (p?.peeled && r.source === 'packed') {
@@ -185,11 +210,11 @@ export interface RefStep {
  * The last step has `oid` set, or neither field when the target does not exist yet.
  */
 export async function resolveRefChain(gitDir: string, name: string): Promise<{ steps: RefStep[]; missing?: string }> {
-  const packed = new Map(parsePackedRefs((await readText(path.join(gitDir, 'packed-refs'))) ?? '').map((r) => [r.name, r]));
+  const store = await openRefStore(gitDir);
   const steps: RefStep[] = [];
   let cur: string | undefined = name;
   for (let depth = 0; cur && depth < 10; depth++) {
-    const v = await readRefValue(gitDir, cur, packed);
+    const v = await readRefValue(store, cur);
     if (!v) {
       return { steps, missing: cur };
     }

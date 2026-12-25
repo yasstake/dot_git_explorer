@@ -7,7 +7,8 @@ import * as path from 'path';
 import { execFileSync } from 'child_process';
 import { fileLink, listDir } from '../src/gitDir';
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dge-links-'));
+// realpath: on macOS the temp folder is behind a symbolic link, and git stores the resolved path.
+const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dge-links-')));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 function git(cwd: string, ...args: string[]): string {

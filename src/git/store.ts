@@ -2,7 +2,9 @@
 // (loose file or any packfile). No VS Code dependency.
 
 import * as fs from 'fs';
-import { GitObject, looseObjectPath, parseObject, ObjectType, readLooseObject } from './objects';
+import * as path from 'path';
+import { objectDirsOf } from './gitPaths';
+import { decodeLooseObject, GitObject, looseObjectPath, parseObject, ObjectType } from './objects';
 import { findPackedObject, PackReader } from './packFile';
 
 export type ObjectLocation =
@@ -12,12 +14,23 @@ export type ObjectLocation =
 /** @param packs pack list from listPacks(), to avoid listing the directory for every lookup */
 export async function locateObject(gitDir: string, oid: string, hashLength = 20, packs?: string[]):
   Promise<ObjectLocation | undefined> {
+  const exists = (p: string) => fs.promises.access(p).then(() => true, () => false);
   const loose = looseObjectPath(gitDir, oid);
-  if (await fs.promises.access(loose).then(() => true, () => false)) {
+  if (await exists(loose)) {
     return { kind: 'loose', path: loose };
   }
   const packed = await findPackedObject(gitDir, oid, hashLength, packs);
-  return packed ? { kind: 'packed', ...packed } : undefined;
+  if (packed) {
+    return { kind: 'packed', ...packed };
+  }
+  // Last, because most repositories have neither: the main git dir of a linked worktree, and alternates.
+  for (const dir of await objectDirsOf(gitDir)) {
+    const file = path.join(dir, oid.slice(0, 2), oid.slice(2));
+    if (await exists(file)) {
+      return { kind: 'loose', path: file };
+    }
+  }
+  return undefined;
 }
 
 /** Read type and content of any object (loose or packed, deltas resolved). */
@@ -28,7 +41,7 @@ export async function readObjectContent(gitDir: string, oid: string, hashLength 
     return undefined;
   }
   if (loc.kind === 'loose') {
-    const raw = await readLooseObject(gitDir, oid);
+    const raw = decodeLooseObject(await fs.promises.readFile(loc.path));
     return { type: raw.type, content: raw.body };
   }
   const reader = await PackReader.open(loc.packPath, hashLength, (base) => readObjectContent(gitDir, base, hashLength));
@@ -82,7 +95,6 @@ export async function describeObject(gitDir: string, oid: string, hashLength = 2
 export async function resolveAbbrevs(gitDir: string, prefixes: string[], hashLength = 20, maxIdxBytes = 64 << 20):
   Promise<Map<string, string>> {
   const { parsePackIndex } = await import('./packIndex');
-  const path = await import('path');
   const found = new Map<string, Set<string>>();
   const want = prefixes.filter((p) => /^[0-9a-f]{4,}$/.test(p) && p.length < hashLength * 2);
   const add = (p: string, oid: string) => {
@@ -92,20 +104,23 @@ export async function resolveAbbrevs(gitDir: string, prefixes: string[], hashLen
     }
     set.add(oid);
   };
-  for (const p of want) {
-    const dir = path.join(gitDir, 'objects', p.slice(0, 2));
-    const names = await fs.promises.readdir(dir).catch(() => [] as string[]);
-    for (const n of names) {
-      const oid = p.slice(0, 2) + n;
-      if (oid.startsWith(p) && oid.length === hashLength * 2) {
-        add(p, oid);
+  const objectDirs = await objectDirsOf(gitDir);
+  const idxFiles: string[] = [];
+  for (const objectDir of objectDirs) {
+    for (const p of want) {
+      const names = await fs.promises.readdir(path.join(objectDir, p.slice(0, 2))).catch(() => [] as string[]);
+      for (const n of names) {
+        const oid = p.slice(0, 2) + n;
+        if (oid.startsWith(p) && oid.length === hashLength * 2) {
+          add(p, oid);
+        }
       }
     }
+    const packDir = path.join(objectDir, 'pack');
+    const names = await fs.promises.readdir(packDir).catch(() => [] as string[]);
+    idxFiles.push(...names.filter((n) => n.endsWith('.idx')).map((n) => path.join(packDir, n)));
   }
-  const packDir = path.join(gitDir, 'objects', 'pack');
-  const idxNames = (await fs.promises.readdir(packDir).catch(() => [] as string[])).filter((n) => n.endsWith('.idx'));
-  for (const n of idxNames) {
-    const file = path.join(packDir, n);
+  for (const file of idxFiles) {
     const st = await fs.promises.stat(file).catch(() => undefined);
     if (!st || st.size > maxIdxBytes || want.length === 0) {
       continue;

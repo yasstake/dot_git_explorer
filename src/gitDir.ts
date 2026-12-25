@@ -2,6 +2,7 @@
 import { T } from './git/i18n';
 import * as fs from 'fs';
 import * as path from 'path';
+import { commonDirOf } from './git/gitPaths';
 import { stateFileSpec } from './git/stateFiles';
 
 export interface DirEntry {
@@ -378,8 +379,7 @@ export async function fileLink(gitDir: string, fullPath: string): Promise<FileLi
       return undefined;
     }
     // A linked worktree keeps its own HEAD but shares refs/ with the main git dir.
-    const common = await fs.promises.readFile(path.join(gitDir, 'commondir'), 'utf8')
-      .then((c) => path.resolve(gitDir, c.trim()), () => gitDir);
+    const common = await commonDirOf(gitDir);
     for (const base of [gitDir, common]) {
       const loose = path.join(base, ...m[1].split('/'));
       if (await exists(loose)) {
@@ -416,7 +416,7 @@ export async function fileLink(gitDir: string, fullPath: string): Promise<FileLi
 /** Object hash length for a git directory: 32 when `extensions.objectFormat = sha256`, else 20. */
 export async function hashLengthFor(gitDir: string): Promise<number> {
   try {
-    const config = await fs.promises.readFile(path.join(gitDir, 'config'), 'utf8');
+    const config = await fs.promises.readFile(path.join(await commonDirOf(gitDir), 'config'), 'utf8');
     return /^\s*objectformat\s*=\s*sha256\s*$/im.test(config) ? 32 : 20;
   } catch {
     return 20;
