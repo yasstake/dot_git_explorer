@@ -4,6 +4,7 @@ import { T } from './git/i18n';
 import * as fs from 'fs';
 import * as path from 'path';
 import { parseConfig } from './git/configFile';
+import { commonDirOf } from './git/gitPaths';
 import { formatMtimes, parseMtimes } from './git/mtimesFile';
 import { listPacks } from './git/packFile';
 import { parsePackIndex } from './git/packIndex';
@@ -41,7 +42,7 @@ export async function renderStateFile(gitDir: string, filePath: string): Promise
   const ctx: StateContext = { fileDir: path.dirname(filePath), hexLength: hashLength * 2 };
   ctx.mode = (await fs.promises.stat(filePath)).mode;
   try {
-    const cfg = parseConfig(await fs.promises.readFile(path.join(gitDir, 'config')));
+    const cfg = parseConfig(await fs.promises.readFile(path.join(await commonDirOf(gitDir), 'config')));
     const cc = cfg.entries.filter((e) => e.fullKey === 'core.commentchar' || e.fullKey === 'core.commentstring').pop()?.value;
     if (cc && cc !== 'auto') {
       ctx.commentChar = cc;

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.14
+
+- Linked worktrees (`git worktree add`): opening one now shows the branches, tags and objects it shares
+  with the main git dir. HEAD could not be resolved and no object was found before.
+- `worktrees/<name>/HEAD` opened from the main repository leads to that worktree's commit, not to the
+  commit of the main HEAD.
+- Clones that borrow objects (`git clone --shared` / `--reference`): objects in the stores listed in
+  `objects/info/alternates` are found, and the packfiles there are listed in the Git objects view.
+
 ## 0.0.13
 
 - The `.git` and Git objects views moved from the Explorer to their own **Dot Git Explorer** icon in

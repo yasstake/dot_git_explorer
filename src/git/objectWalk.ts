@@ -3,6 +3,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { refOfFile } from './gitPaths';
 import { parseIndex } from './indexFile';
 import { parseCommit, parseTag, parseTree } from './objects';
 import { parseRefFile } from './refFile';
@@ -93,7 +94,7 @@ export async function indexTargets(gitDir: string, hashLength = 20): Promise<Obj
 
 /** Objects a ref file leads to: one for HEAD / refs/..., one per line for packed-refs and FETCH_HEAD. */
 export async function refTargets(gitDir: string, filePath: string): Promise<ObjectLink[]> {
-  const name = path.relative(gitDir, filePath).split(path.sep).join('/').replace(/^worktrees\/[^/]+\//, '');
+  const { name, gitDir: refGitDir } = await refOfFile(gitDir, filePath);
   if (name === 'packed-refs' || name === 'FETCH_HEAD') {
     const r = parseRefFile(await fs.promises.readFile(filePath), name);
     return r.lines
@@ -105,7 +106,7 @@ export async function refTargets(gitDir: string, filePath: string): Promise<Obje
     // MERGE_HEAD of an octopus merge: one commit per line.
     return lines.map((l, i) => ({ name: `${name} #${i + 1}`, oid: l.oid! }));
   }
-  const chain = await resolveRefChain(gitDir, name);
+  const chain = await resolveRefChain(refGitDir, name);
   const last = chain.steps[chain.steps.length - 1];
   if (!last?.oid) {
     return [];

@@ -6,6 +6,7 @@ import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { commonDirOf } from './gitPaths';
 import { parseIndex, IndexEntry } from './indexFile';
 import { IgnoreRule, matchIgnore, parseIgnore } from './ignore';
 import { parseCommit, parseTree } from './objects';
@@ -41,12 +42,6 @@ export interface WorktreeStatus {
   truncated: boolean;
 }
 
-/** The git dir holding objects and refs: the main one for a linked worktree (`commondir` file). */
-export async function commonDirOf(gitDir: string): Promise<string> {
-  const text = await fs.promises.readFile(path.join(gitDir, 'commondir'), 'utf8').catch(() => undefined);
-  return text?.trim() ? path.resolve(gitDir, text.trim()) : gitDir;
-}
-
 /** The working tree of a git dir, or undefined for a bare repository. */
 export async function workTreeOf(gitDir: string, root: string): Promise<string | undefined> {
   const config = await fs.promises.readFile(path.join(await commonDirOf(gitDir), 'config'), 'utf8').catch(() => '');
@@ -65,11 +60,7 @@ const headCache = new Map<string, Map<string, { mode: number; oid: string }>>();
 
 async function headTree(gitDir: string, hashLength: number): Promise<{ commit?: string; files: Map<string, { mode: number; oid: string }> }> {
   const common = await commonDirOf(gitDir);
-  let { steps, missing } = await resolveRefChain(gitDir, 'HEAD');
-  if (missing && missing !== 'HEAD' && common !== gitDir) {
-    // Linked worktree: HEAD is its own, the branch it names is in the main git dir.
-    ({ steps } = await resolveRefChain(common, missing));
-  }
+  const { steps } = await resolveRefChain(gitDir, 'HEAD');
   const commit = steps[steps.length - 1]?.oid;
   if (!commit) {
     return { files: new Map() };

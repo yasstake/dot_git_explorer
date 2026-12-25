@@ -86,20 +86,15 @@ export function looseObjectPath(gitDir: string, oid: string): string {
 }
 
 /**
- * If `filePath` points at a loose object file inside `gitDir`
- * (objects/ab/cdef...), return its object id; otherwise undefined.
+ * If `filePath` is named like a loose object file (.../ab/cdef..., in any object directory),
+ * return its object id; otherwise undefined.
  */
-export function oidFromLoosePath(gitDir: string, filePath: string): string | undefined {
-  const rel = path.relative(path.join(gitDir, 'objects'), filePath);
-  const parts = rel.split(path.sep);
-  if (parts.length !== 2) {
-    return undefined;
-  }
-  const [dir, rest] = parts;
+export function oidFromLoosePath(filePath: string): string | undefined {
+  const dir = path.basename(path.dirname(filePath));
   if (!/^[0-9a-f]{2}$/.test(dir)) {
     return undefined;
   }
-  const oid = dir + rest;
+  const oid = dir + path.basename(filePath);
   return isOid(oid) ? oid : undefined;
 }
 

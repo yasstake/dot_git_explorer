@@ -7,7 +7,8 @@ import { formatPack, formatPackEntry, listPacks, PackReader, parsePack } from '.
 import { formatBitmap, parseBitmap } from './git/bitmapFile';
 import { loadPackContext } from './git/packContext';
 import { formatRevIndex, parseRevIndex } from './git/revIndex';
-import { buildRefLabels, listRefs } from './git/refs';
+import { commonDirOf } from './git/gitPaths';
+import { buildRefLabels, listRefs, refFilePath } from './git/refs';
 import { locateObject, readObjectContent } from './git/store';
 import { hashLengthFor } from './gitDir';
 import { COMMIT_GRAPH_SCHEME, MIDX_SCHEME } from './graphView';
@@ -214,10 +215,11 @@ async function refNameLinks(doc: vscode.TextDocument, text: string, gitDir: stri
   const links: ViewLink[] = [];
   const re = /\brefs\/[^\s()\[\]]+/g;
   const exists = (p: string) => fs.promises.access(p).then(() => true, () => false);
-  const packedPath = path.join(gitDir, 'packed-refs');
+  const commonDir = await commonDirOf(gitDir);
+  const packedPath = path.join(commonDir, 'packed-refs');
   const hasPacked = await exists(packedPath);
   for (let m = re.exec(text); m; m = re.exec(text)) {
-    const file = path.join(gitDir, ...m[0].split('/'));
+    const file = refFilePath(gitDir, commonDir, m[0], 'loose');
     const target = (await exists(file)) ? file : hasPacked ? packedPath : undefined;
     if (target && vscode.Uri.file(target).path !== doc.uri.path) {
       const link = new ViewLink(

@@ -1,6 +1,6 @@
-import * as path from 'path';
 import * as vscode from 'vscode';
 import { T } from './git/i18n';
+import { pathInGitDir } from './git/gitPaths';
 import { filePurpose } from './git/purpose';
 import { PACK_ENTRY_SCHEME } from './packView';
 
@@ -24,7 +24,7 @@ export function withPurpose(scheme: string, inner: vscode.TextDocumentContentPro
       if (!gitDir) {
         return text;
       }
-      const purpose = filePurpose(path.relative(gitDir, filePath), uri.scheme === PACK_ENTRY_SCHEME);
+      const purpose = filePurpose(await pathInGitDir(gitDir, filePath), uri.scheme === PACK_ENTRY_SCHEME);
       return T`# What this file is for: ${purpose}` + `\n${text}`;
     },
     dispose() {

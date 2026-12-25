@@ -19,10 +19,21 @@ async function main() {
 
   const extensionDevelopmentPath = path.resolve(__dirname, '../../..');
   const extensionTestsPath = path.resolve(__dirname, './suite');
+  // A short path: VS Code puts a socket in it, and macOS limits those to 103 characters.
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'dge-ud-'));
+  const options = ['--disable-extensions', '--no-sandbox', `--user-data-dir=${userData}`];
   await runTests({
     extensionDevelopmentPath,
     extensionTestsPath,
-    launchArgs: [repo, '--disable-extensions', '--no-sandbox'],
+    launchArgs: [repo, ...options],
+  });
+
+  const worktree = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dge-wt-')), 'side');
+  execFileSync('git', ['-C', repo, 'worktree', 'add', '-q', '-b', 'side', worktree]);
+  await runTests({
+    extensionDevelopmentPath,
+    extensionTestsPath: path.resolve(__dirname, './worktreeSuite'),
+    launchArgs: [worktree, ...options],
   });
 }
 

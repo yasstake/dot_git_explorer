@@ -10,7 +10,11 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,8 +29,10 @@ jobs:
       - run: npm ci
       - run: npm test
       - name: Package the extension
+        if: matrix.os == 'ubuntu-latest'
         run: npx --yes @vscode/vsce package --out dot-git-explorer-${{ github.sha }}.vsix
       - name: Keep the .vsix as a download of this run
+        if: matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@v4
         with:
           name: dot-git-explorer-vsix

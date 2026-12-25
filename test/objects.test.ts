@@ -89,9 +89,9 @@ test('annotated tag object', async () => {
 
 test('oidFromLoosePath round-trips', () => {
   const oid = git('rev-parse', 'HEAD');
-  assert.equal(oidFromLoosePath(gitDir, looseObjectPath(gitDir, oid)), oid);
-  assert.equal(oidFromLoosePath(gitDir, path.join(gitDir, 'objects', 'info', 'packs')), undefined);
-  assert.equal(oidFromLoosePath(gitDir, path.join(gitDir, 'HEAD')), undefined);
+  assert.equal(oidFromLoosePath(looseObjectPath(gitDir, oid)), oid);
+  assert.equal(oidFromLoosePath(path.join(gitDir, 'objects', 'info', 'packs')), undefined);
+  assert.equal(oidFromLoosePath(path.join(gitDir, 'HEAD')), undefined);
 });
 
 test('refs and HEAD labels (loose refs)', async () => {

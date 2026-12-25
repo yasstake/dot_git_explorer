@@ -10,6 +10,7 @@ import { REF_SCHEME, RefViewProvider } from './refView';
 import { OBJECT_SCHEME, ObjectViewProvider } from './objectView';
 import { STATE_SCHEME, StateViewProvider } from './stateView';
 import { refreshAllViews, withPurpose } from './purposeWrap';
+import { commonDirOf } from './git/gitPaths';
 import { Locale, setLocale } from './git/i18n';
 import { SnapshotTracker } from './snapshotTracker';
 import { WorktreeTracker } from './worktreeTracker';
@@ -94,7 +95,10 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
   const rebuildWatchers = async () => {
     watchers.forEach((w) => w.dispose());
     watchers = [];
-    for (const gitDir of await provider.getGitDirs()) {
+    // A linked worktree shares objects and refs with the main git dir, so watch that too.
+    const gitDirs = await provider.getGitDirs();
+    const watched = new Set([...gitDirs, ...(await Promise.all(gitDirs.map(commonDirOf)))]);
+    for (const gitDir of watched) {
       const w = vscode.workspace.createFileSystemWatcher(
         new vscode.RelativePattern(vscode.Uri.file(gitDir), '**'),
       );

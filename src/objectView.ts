@@ -39,7 +39,7 @@ export class ObjectViewProvider
         listRefs(gitDir).catch(() => []),
       ]);
       return formatLooseObject(parseLooseObjectFile(buf, hashLength), {
-        oidFromPath: oidFromLoosePath(gitDir, objectPath),
+        oidFromPath: oidFromLoosePath(objectPath),
         labels: buildRefLabels(refs),
       });
     } catch (err) {

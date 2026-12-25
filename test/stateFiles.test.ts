@@ -110,7 +110,7 @@ function checkAll(gitDir: string): string[] {
 }
 
 before(() => {
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dge-state-'));
+  tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dge-state-'))); // git stores the resolved path (macOS: /private/var)
 });
 
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -247,7 +247,15 @@ test('merge in progress: MERGE_MSG, MERGE_MODE, MERGE_HEAD and ORIG_HEAD', async
 test('interactive rebase stopped at "edit": rebase-merge/', async () => {
   const dir = newRepo('rebase-i');
   const gitDir = path.join(dir, '.git');
-  gitMay(dir, { GIT_SEQUENCE_EDITOR: 'sed -i -e "2s/^pick/edit/" -e "3a exec true"' }, 'rebase', '-i', 'HEAD~3');
+  // A node script, because sed -i and its "a" command differ between GNU and BSD (macOS).
+  const editor = path.join(tmp, 'edit-todo.js');
+  fs.writeFileSync(editor, `const fs = require('fs');
+const lines = fs.readFileSync(process.argv[2], 'utf8').split('\\n');
+lines[1] = lines[1].replace(/^pick/, 'edit');
+lines.splice(3, 0, 'exec true');
+fs.writeFileSync(process.argv[2], lines.join('\\n'));
+`);
+  gitMay(dir, { GIT_SEQUENCE_EDITOR: `"${process.execPath}" "${editor}"` }, 'rebase', '-i', 'HEAD~3');
   assert.ok(fs.existsSync(path.join(gitDir, 'rebase-merge')));
   const seen = checkAll(gitDir);
   for (const f of ['git-rebase-todo', 'done', 'head-name', 'onto', 'orig-head', 'author-script', 'message', 'interactive']) {

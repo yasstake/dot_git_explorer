@@ -2,6 +2,7 @@ import { T } from './git/i18n';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { refOfFile } from './git/gitPaths';
 import { listPacks } from './git/packFile';
 import { formatRefFile, ObjectInfo, parseRefFile } from './git/refFile';
 import { resolveRefChain } from './git/refs';
@@ -12,11 +13,6 @@ export const REF_SCHEME = 'dotgit-ref';
 
 /** Objects described in a summary at most (packed-refs can list thousands of refs). */
 const MAX_DESCRIBED = 500;
-
-/** "HEAD", "refs/heads/main", "packed-refs", "FETCH_HEAD" for a path inside the git dir. */
-export function refNameFor(gitDir: string, filePath: string): string {
-  return path.relative(gitDir, filePath).split(path.sep).join('/').replace(/^worktrees\/[^/]+\//, '');
-}
 
 /** Read-only decoded views of ref files. Re-renders when the file changes. */
 export class RefViewProvider implements vscode.TextDocumentContentProvider, vscode.Disposable {
@@ -33,10 +29,10 @@ export class RefViewProvider implements vscode.TextDocumentContentProvider, vsco
     const gitDir = new URLSearchParams(uri.query).get('gitDir') ?? path.dirname(filePath);
     this.watch(uri, filePath);
     try {
-      const name = refNameFor(gitDir, filePath);
+      const { name, gitDir: refGitDir } = await refOfFile(gitDir, filePath);
       const r = parseRefFile(await fs.promises.readFile(filePath), name);
       const single = name !== 'packed-refs' && name !== 'FETCH_HEAD' && r.lines.filter((l) => l.kind === 'oid').length <= 1;
-      const chain = single ? await resolveRefChain(gitDir, name) : undefined;
+      const chain = single ? await resolveRefChain(refGitDir, name) : undefined;
       const oids = new Set<string>();
       for (const l of r.lines) {
         if (l.oid) {

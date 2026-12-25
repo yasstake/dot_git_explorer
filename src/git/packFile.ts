@@ -13,6 +13,7 @@ import * as zlib from 'zlib';
 import {
   formatBodyLines, formatZlibLines, hex, hexdumpLines, parseObjectBody, parseZlibStream, ZlibLayout,
 } from './looseObjectFile';
+import { objectDirsOf } from './gitPaths';
 import { findInIndex, PackIndex, parsePackIndex } from './packIndex';
 
 export const PACK_TYPE_NAMES: Record<number, string> = {
@@ -774,9 +775,13 @@ function formatDeltaLines(delta: Buffer, max: number): string[] {
 // ---------------------------------------------------------------------------
 // Finding objects in all packs of a repository
 
-/** List pack files that have an .idx next to them. */
+/** List pack files that have an .idx next to them, in every object directory git reads for this git dir. */
 export async function listPacks(gitDir: string): Promise<string[]> {
-  const dir = path.join(gitDir, 'objects', 'pack');
+  return (await Promise.all((await objectDirsOf(gitDir)).map(packsIn))).flat();
+}
+
+async function packsIn(objectDir: string): Promise<string[]> {
+  const dir = path.join(objectDir, 'pack');
   let names: string[];
   try {
     names = await fs.promises.readdir(dir);
