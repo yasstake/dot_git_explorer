@@ -165,7 +165,8 @@ walkthrough (`git init` → `add` → `commit` → `branch` → `merge` → `gc`
   changed when its size, modification time or inode differs (git rewrites files via a `.lock` file).
   Right-click a file → **Compare with Snapshot** to see its decoded contents then and now side by side.
   To compare several files, turn on **compare mode** with the button next to the list button: a click on
-  a changed file (`M`) in `.git` then opens the comparison, and other files open as usual.
+  a changed file (`M`) in `.git` then opens the comparison, and other files open as usual. Changed files
+  that are already open switch along with the button.
   The contents are kept in memory only; nothing is written to disk.
 - Display language: English or Japanese (日本語). Use the globe button on the view title
   (Select Display Language) or the setting `dotGitExplorer.language` (`auto` follows VS Code's
@@ -212,6 +213,7 @@ git のコマンドは、結局のところ `.git` の中のファイルを読�
 - **スナップショットと比較**：git コマンドの前後で、`index` や ref、reflog などの中身がどう変わったかを、解析した形で
   左右に並べて表示します。変更前の中身はメモリにだけ保持し、ディスクには何も書き込みません。
   一覧ボタンの隣のボタンで**比較モード**をオンにすると、`.git` 内の変化したファイル（`M`）をクリックするだけで比較できます。
+  すでに開いているファイルの表示も、ボタンと一緒に切り替わります。
 - **日本語 / English** 表示。ビュータイトルの地球儀ボタンで切り替えられます。メニューやボタンの説明も切り替わります。
 
 ### インストール

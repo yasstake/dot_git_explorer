@@ -252,6 +252,50 @@ export async function run(): Promise<void> {
   await vscode.commands.executeCommand('dotGitExplorer.disableCompareMode');
   assert.equal(api.view.description, undefined);
   assert.ok(await click(await row('description')) instanceof vscode.TabInputText, 'compare mode off: opens as usual');
+  // Files that are already open follow the button, in their place, and the tab in front stays in front.
+  await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+  for (const name of ['description', 'info/exclude', 'HEAD']) {
+    const uri = provider.viewUri(new (head.constructor as typeof GitNode)(path.join(gitDir, name), gitDir, false))!;
+    await vscode.window.showTextDocument(uri, { preview: false });
+  }
+  const tabs = () => vscode.window.tabGroups.activeTabGroup.tabs.map((t) => {
+    const uri = t.input instanceof vscode.TabInputTextDiff ? t.input.modified : (t.input as vscode.TabInputText).uri;
+    return `${t.input instanceof vscode.TabInputTextDiff ? 'compare ' : ''}${path.basename(uri.path)}${t.isActive ? ' *' : ''}`;
+  });
+  await vscode.commands.executeCommand('dotGitExplorer.enableCompareMode');
+  assert.deepEqual(tabs(), ['compare description', 'exclude', 'HEAD *']);
+  await vscode.commands.executeCommand('dotGitExplorer.disableCompareMode');
+  assert.deepEqual(tabs(), ['description', 'exclude', 'HEAD *']);
+  await vscode.window.showTextDocument(provider.viewUri(await row('description'))!, { preview: false });
+  await vscode.commands.executeCommand('dotGitExplorer.enableCompareMode');
+  assert.deepEqual(tabs(), ['compare description *', 'exclude', 'HEAD']);
+  await vscode.commands.executeCommand('dotGitExplorer.disableCompareMode');
+  assert.deepEqual(tabs(), ['description *', 'exclude', 'HEAD']);
+  // A file without a decoded view opens as it is, is compared, and comes back.
+  const unknown = path.join(gitDir, 'unknown-file');
+  fs.writeFileSync(unknown, 'one\n');
+  await vscode.commands.executeCommand('dotGitExplorer.clearSnapshot');
+  await vscode.commands.executeCommand('dotGitExplorer.startSnapshot');
+  fs.writeFileSync(unknown, 'two, longer\n');
+  await api.tracker.update();
+  await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+  await click(await row('unknown-file'));
+  assert.equal(vscode.window.activeTextEditor?.document.getText(), 'two, longer\n');
+  await vscode.commands.executeCommand('dotGitExplorer.enableCompareMode');
+  assert.deepEqual(tabs(), ['compare unknown-file *']);
+  await vscode.commands.executeCommand('dotGitExplorer.disableCompareMode');
+  assert.deepEqual(tabs(), ['unknown-file *']);
+  fs.unlinkSync(unknown);
+  fs.writeFileSync(orig, 'changed once more\n');
+  await api.tracker.update();
+  // A preview tab too, which is replaced where it is.
+  await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+  await click(await row('description'));
+  await vscode.commands.executeCommand('dotGitExplorer.enableCompareMode');
+  assert.deepEqual(tabs(), ['compare description *']);
+  assert.ok(vscode.window.tabGroups.activeTabGroup.activeTab?.isPreview);
+  await vscode.commands.executeCommand('dotGitExplorer.disableCompareMode');
+  assert.deepEqual(tabs(), ['description *']);
   // Clearing the snapshot turns the mode off, and it cannot be turned on without one.
   await vscode.commands.executeCommand('dotGitExplorer.enableCompareMode');
   assert.equal(provider.compareMode, true);
@@ -260,6 +304,10 @@ export async function run(): Promise<void> {
 
   await vscode.commands.executeCommand('dotGitExplorer.clearSnapshot');
   assert.equal(provider.compareMode, false);
+  for (let i = 0; i < 30 && tabs()[0] !== 'description *'; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.deepEqual(tabs(), ['description *'], 'clearing the snapshot must bring the view back');
   assert.equal(api.view.description, undefined);
   await vscode.commands.executeCommand('dotGitExplorer.enableCompareMode');
   assert.equal(provider.compareMode, false);

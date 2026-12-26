@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1
+
+- Compare mode: files that are already open follow the button. Turning it on replaces the decoded views of
+  changed files by their comparison; turning it off, or clearing the snapshot, brings the decoded views back.
+  Tabs keep their place, and pinned tabs are left as they are.
+- Files in `.git` that the viewer does not know (left there by other tools) open again when clicked. They
+  ended in an error instead.
+
 ## 0.2.0
 
 - **Compare mode**: while there is a snapshot, a new button next to the list of changes turns it on and
