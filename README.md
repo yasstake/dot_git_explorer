@@ -170,7 +170,7 @@ walkthrough (`git init` → `add` → `commit` → `branch` → `merge` → `gc`
 - Display language: English or Japanese (日本語). Use the globe button on the view title
   (Select Display Language) or the setting `dotGitExplorer.language` (`auto` follows VS Code's
   display language). Only the viewer's own words change; stored file contents are never translated.
-  Command and view names follow VS Code's display language.
+  Menus, buttons and command names follow it too; only the settings page follows VS Code's display language.
 
 ## 日本語
 
@@ -212,7 +212,7 @@ git のコマンドは、結局のところ `.git` の中のファイルを読�
 - **スナップショットと比較**：git コマンドの前後で、`index` や ref、reflog などの中身がどう変わったかを、解析した形で
   左右に並べて表示します。変更前の中身はメモリにだけ保持し、ディスクには何も書き込みません。
   一覧ボタンの隣のボタンで**比較モード**をオンにすると、`.git` 内の変化したファイル（`M`）をクリックするだけで比較できます。
-- **日本語 / English** 表示。ビュータイトルの地球儀ボタンで切り替えられます。
+- **日本語 / English** 表示。ビュータイトルの地球儀ボタンで切り替えられます。メニューやボタンの説明も切り替わります。
 
 ### インストール
 

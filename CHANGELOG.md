@@ -9,6 +9,9 @@
   Right-click → **Compare with Snapshot** still compares a single file without the mode.
 - Files in the working directory, loose objects and packs open as usual in compare mode: the snapshot does not
   keep the contents of the working directory, and objects and packs never change.
+- Menus, buttons, command names and view names follow the language chosen with the globe button
+  (`dotGitExplorer.language`). They followed VS Code's display language before, so they stayed in English
+  with an English VS Code even when Japanese was chosen.
 
 ## 0.1.1
 

@@ -18,6 +18,7 @@ import { WorktreeTracker } from './worktreeTracker';
 import { Repositories } from './repositories';
 import { copyViewAsMarkdown, ExpansionTracker } from './copyViewMarkdown';
 import { T } from './git/i18n';
+import { applyMenuLanguage, registerOtherLanguageCommands } from './menuLanguage';
 import {
   BITMAP_SCHEME, ObjectLinkProvider, PACK_ENTRY_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PackViewProvider, REV_SCHEME,
 } from './packView';
@@ -37,7 +38,7 @@ function registerView(scheme: string, provider: vscode.TextDocumentContentProvid
 }
 
 export function activate(context: vscode.ExtensionContext): { provider: GitTreeProvider; objectsProvider: ObjectsTreeProvider; tracker: SnapshotTracker; view: vscode.TreeView<GitNode> } {
-  applyLocale();
+  applyMenuLanguage(context.extension, applyLocale());
   const repos = new Repositories(context.workspaceState);
   // Working directory shown in the .git view, with git status letters on what changed.
   const work = new WorktreeTracker();
@@ -53,6 +54,11 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     treeDataProvider: filesExpansion,
     showCollapseAll: true,
   });
+
+  const showObjectsTitle = () => {
+    objectsView.title = T`Git objects (inside files)`;
+  };
+  showObjectsTitle();
 
   // Snapshot button: colour what changes in .git after it is pressed, until it is pressed again.
   const tracker = new SnapshotTracker();
@@ -180,6 +186,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
   let activeView = vscode.window.activeTextEditor?.document.uri.toString();
 
   context.subscriptions.push(
+    ...registerOtherLanguageCommands(context.extension),
     repos,
     repos.onDidChange(() => {
       provider.refresh();
@@ -341,7 +348,8 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     ),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('dotGitExplorer.language')) {
-        applyLocale();
+        applyMenuLanguage(context.extension, applyLocale());
+        showObjectsTitle();
         provider.refresh();
         objectsProvider.refresh();
         refreshAllViews();

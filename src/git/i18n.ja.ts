@@ -1304,6 +1304,7 @@ export const JA: Record<string, string> = {
   "This file was too large to be remembered with the snapshot, so it cannot be compared.": "このファイルは大きすぎるためスナップショットに中身を保持しておらず、比較できません。",
   "The contents of this file were not remembered with the snapshot.": "このファイルの中身はスナップショットに保持していません。",
   "This file does not exist any more.": "このファイルは、もうありません。",
+  "Git objects (inside files)": "Git objects（ファイルの中身）",
   "Compare mode": "比較モード",
   "Compare mode: click a changed file (M) to compare it": "比較モード: 変化したファイル（M）をクリックすると比較します",
   "Compare with the snapshot": "スナップショットと比較",
