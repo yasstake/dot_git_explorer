@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0
+
+- **Compare mode**: while there is a snapshot, a new button next to the list of changes turns it on and
+  off. With it on, clicking a changed file (`M`) in the `.git` view opens its decoded contents at the
+  snapshot next to those now; other files open as usual. It is off at first and when the snapshot is
+  cleared, and "Compare mode" is shown next to the view title while it is on.
+  Right-click → **Compare with Snapshot** still compares a single file without the mode.
+- Files in the working directory, loose objects and packs open as usual in compare mode: the snapshot does not
+  keep the contents of the working directory, and objects and packs never change.
+- Menus, buttons, command names and view names follow the language chosen with the globe button
+  (`dotGitExplorer.language`). They followed VS Code's display language before, so they stayed in English
+  with an English VS Code even when Japanese was chosen.
+
 ## 0.1.1
 
 - Object ids in the decoded `index` are links too, as in the other decoded views: Cmd/Ctrl+click one to

@@ -22,14 +22,14 @@ function sideUri(file: string, gitDir: string, side: 'then' | 'now', id: number)
 }
 
 /** Open the decoded file as it was at the snapshot next to how it is now. */
-export async function compareWithSnapshot(tracker: SnapshotTracker, file: string, gitDir: string): Promise<void> {
+export async function compareWithSnapshot(tracker: SnapshotTracker, file: string, gitDir: string, preserveFocus = false): Promise<void> {
   if (!tracker.takenAt) {
     void vscode.window.showInformationMessage(T`Dot Git Explorer: take a snapshot first, then compare after running a git command.`);
     return;
   }
   const id = tracker.takenAt.getTime();
   await vscode.commands.executeCommand('vscode.diff', sideUri(file, gitDir, 'then', id), sideUri(file, gitDir, 'now', id),
-    T`${path.basename(file)} (snapshot ${tracker.takenAt.toLocaleTimeString()} ↔ now)`, { preview: true });
+    T`${path.basename(file)} (snapshot ${tracker.takenAt.toLocaleTimeString()} ↔ now)`, { preview: true, preserveFocus });
 }
 
 export class SnapshotViewProvider implements vscode.TextDocumentContentProvider, vscode.DocumentLinkProvider, vscode.Disposable {

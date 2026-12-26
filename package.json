@@ -7,7 +7,7 @@
     "color": "#242933",
     "theme": "dark"
   },
-  "version": "0.1.1",
+  "version": "0.2.0",
   "publisher": "yasstake",
   "license": "MIT",
   "pricing": "Free",
@@ -145,16 +145,32 @@
       {
         "view": "dotGitExplorer",
         "contents": "%view.welcome.noFolder%",
-        "when": "workbenchState == empty"
+        "when": "workbenchState == empty && !dotGitExplorer.otherLanguage"
       },
       {
         "view": "dotGitExplorer",
         "contents": "%view.welcome%",
-        "when": "workbenchState != empty"
+        "when": "workbenchState != empty && !dotGitExplorer.otherLanguage"
       },
       {
         "view": "dotGitObjects",
-        "contents": "%view.welcome.objects%"
+        "contents": "%view.welcome.objects%",
+        "when": "!dotGitExplorer.otherLanguage"
+      },
+      {
+        "view": "dotGitExplorer",
+        "contents": "%view.welcome.noFolder.otherLanguage%",
+        "when": "workbenchState == empty && dotGitExplorer.otherLanguage"
+      },
+      {
+        "view": "dotGitExplorer",
+        "contents": "%view.welcome.otherLanguage%",
+        "when": "workbenchState != empty && dotGitExplorer.otherLanguage"
+      },
+      {
+        "view": "dotGitObjects",
+        "contents": "%view.welcome.objects.otherLanguage%",
+        "when": "dotGitExplorer.otherLanguage"
       }
     ],
     "commands": [
@@ -214,6 +230,21 @@
         "icon": "$(list-unordered)"
       },
       {
+        "command": "dotGitExplorer.enableCompareMode",
+        "title": "%command.enableCompareMode%",
+        "category": "Dot Git Explorer",
+        "icon": "$(split-horizontal)"
+      },
+      {
+        "command": "dotGitExplorer.disableCompareMode",
+        "title": "%command.disableCompareMode%",
+        "category": "Dot Git Explorer",
+        "icon": {
+          "light": "images/compare-on-light.svg",
+          "dark": "images/compare-on-dark.svg"
+        }
+      },
+      {
         "command": "dotGitExplorer.compareWithSnapshot",
         "title": "%command.compareWithSnapshot%",
         "category": "Dot Git Explorer"
@@ -258,90 +289,305 @@
         "command": "dotGitExplorer.copyObjectsMarkdownAll",
         "title": "%command.copyMarkdownAll%",
         "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.refresh.otherLanguage",
+        "title": "%command.refresh.otherLanguage%",
+        "category": "Dot Git Explorer",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "dotGitExplorer.revealInOS.otherLanguage",
+        "title": "%command.revealInOS.otherLanguage%",
+        "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.copyPath.otherLanguage",
+        "title": "%command.copyPath.otherLanguage%",
+        "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.openRaw.otherLanguage",
+        "title": "%command.openRaw.otherLanguage%",
+        "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.followLink.otherLanguage",
+        "title": "%command.followLink.otherLanguage%",
+        "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.openDecoded.otherLanguage",
+        "title": "%command.openDecoded.otherLanguage%",
+        "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.selectLanguage.otherLanguage",
+        "title": "%command.selectLanguage.otherLanguage%",
+        "category": "Dot Git Explorer",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "dotGitExplorer.startSnapshot.otherLanguage",
+        "title": "%command.startSnapshot.otherLanguage%",
+        "category": "Dot Git Explorer",
+        "icon": "$(record)"
+      },
+      {
+        "command": "dotGitExplorer.clearSnapshot.otherLanguage",
+        "title": "%command.clearSnapshot.otherLanguage%",
+        "category": "Dot Git Explorer",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "dotGitExplorer.showSnapshotChanges.otherLanguage",
+        "title": "%command.showSnapshotChanges.otherLanguage%",
+        "category": "Dot Git Explorer",
+        "icon": "$(list-unordered)"
+      },
+      {
+        "command": "dotGitExplorer.enableCompareMode.otherLanguage",
+        "title": "%command.enableCompareMode.otherLanguage%",
+        "category": "Dot Git Explorer",
+        "icon": "$(split-horizontal)"
+      },
+      {
+        "command": "dotGitExplorer.disableCompareMode.otherLanguage",
+        "title": "%command.disableCompareMode.otherLanguage%",
+        "category": "Dot Git Explorer",
+        "icon": {
+          "light": "images/compare-on-light.svg",
+          "dark": "images/compare-on-dark.svg"
+        }
+      },
+      {
+        "command": "dotGitExplorer.compareWithSnapshot.otherLanguage",
+        "title": "%command.compareWithSnapshot.otherLanguage%",
+        "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.addRepository.otherLanguage",
+        "title": "%command.addRepository.otherLanguage%",
+        "category": "Dot Git Explorer",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "dotGitExplorer.removeRepository.otherLanguage",
+        "title": "%command.removeRepository.otherLanguage%",
+        "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.show.otherLanguage",
+        "title": "%command.show.otherLanguage%",
+        "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.revealInDotGitView.otherLanguage",
+        "title": "%command.revealInDotGitView.otherLanguage%",
+        "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.copyFilesMarkdown.otherLanguage",
+        "title": "%command.copyMarkdown.otherLanguage%",
+        "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.copyFilesMarkdownAll.otherLanguage",
+        "title": "%command.copyMarkdownAll.otherLanguage%",
+        "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.copyObjectsMarkdown.otherLanguage",
+        "title": "%command.copyMarkdown.otherLanguage%",
+        "category": "Dot Git Explorer"
+      },
+      {
+        "command": "dotGitExplorer.copyObjectsMarkdownAll.otherLanguage",
+        "title": "%command.copyMarkdownAll.otherLanguage%",
+        "category": "Dot Git Explorer"
       }
     ],
     "menus": {
       "view/title": [
         {
           "command": "dotGitExplorer.refresh",
-          "when": "view == dotGitExplorer || view == dotGitObjects",
+          "when": "(view == dotGitExplorer || view == dotGitObjects) && !dotGitExplorer.otherLanguage",
           "group": "navigation"
         },
         {
           "command": "dotGitExplorer.addRepository",
-          "when": "view == dotGitExplorer",
+          "when": "view == dotGitExplorer && !dotGitExplorer.otherLanguage",
           "group": "navigation@8"
         },
         {
           "command": "dotGitExplorer.startSnapshot",
-          "when": "view == dotGitExplorer && !dotGitExplorer.tracking",
+          "when": "view == dotGitExplorer && !dotGitExplorer.tracking && !dotGitExplorer.otherLanguage",
           "group": "navigation@1"
         },
         {
           "command": "dotGitExplorer.clearSnapshot",
-          "when": "view == dotGitExplorer && dotGitExplorer.tracking",
+          "when": "view == dotGitExplorer && dotGitExplorer.tracking && !dotGitExplorer.otherLanguage",
           "group": "navigation@1"
         },
         {
           "command": "dotGitExplorer.showSnapshotChanges",
-          "when": "view == dotGitExplorer && dotGitExplorer.tracking",
+          "when": "view == dotGitExplorer && dotGitExplorer.tracking && !dotGitExplorer.otherLanguage",
           "group": "navigation@2"
         },
         {
+          "command": "dotGitExplorer.enableCompareMode",
+          "when": "view == dotGitExplorer && dotGitExplorer.tracking && !dotGitExplorer.compareMode && !dotGitExplorer.otherLanguage",
+          "group": "navigation@3"
+        },
+        {
+          "command": "dotGitExplorer.disableCompareMode",
+          "when": "view == dotGitExplorer && dotGitExplorer.tracking && dotGitExplorer.compareMode && !dotGitExplorer.otherLanguage",
+          "group": "navigation@3"
+        },
+        {
           "command": "dotGitExplorer.selectLanguage",
-          "when": "view == dotGitExplorer || view == dotGitObjects",
+          "when": "(view == dotGitExplorer || view == dotGitObjects) && !dotGitExplorer.otherLanguage",
           "group": "navigation@9"
         },
         {
           "command": "dotGitExplorer.copyFilesMarkdown",
-          "when": "view == dotGitExplorer",
+          "when": "view == dotGitExplorer && !dotGitExplorer.otherLanguage",
           "group": "markdown@1"
         },
         {
           "command": "dotGitExplorer.copyFilesMarkdownAll",
-          "when": "view == dotGitExplorer",
+          "when": "view == dotGitExplorer && !dotGitExplorer.otherLanguage",
           "group": "markdown@2"
         },
         {
           "command": "dotGitExplorer.copyObjectsMarkdown",
-          "when": "view == dotGitObjects",
+          "when": "view == dotGitObjects && !dotGitExplorer.otherLanguage",
           "group": "markdown@1"
         },
         {
           "command": "dotGitExplorer.copyObjectsMarkdownAll",
-          "when": "view == dotGitObjects",
+          "when": "view == dotGitObjects && !dotGitExplorer.otherLanguage",
+          "group": "markdown@2"
+        },
+        {
+          "command": "dotGitExplorer.refresh.otherLanguage",
+          "when": "(view == dotGitExplorer || view == dotGitObjects) && dotGitExplorer.otherLanguage",
+          "group": "navigation"
+        },
+        {
+          "command": "dotGitExplorer.addRepository.otherLanguage",
+          "when": "view == dotGitExplorer && dotGitExplorer.otherLanguage",
+          "group": "navigation@8"
+        },
+        {
+          "command": "dotGitExplorer.startSnapshot.otherLanguage",
+          "when": "view == dotGitExplorer && !dotGitExplorer.tracking && dotGitExplorer.otherLanguage",
+          "group": "navigation@1"
+        },
+        {
+          "command": "dotGitExplorer.clearSnapshot.otherLanguage",
+          "when": "view == dotGitExplorer && dotGitExplorer.tracking && dotGitExplorer.otherLanguage",
+          "group": "navigation@1"
+        },
+        {
+          "command": "dotGitExplorer.showSnapshotChanges.otherLanguage",
+          "when": "view == dotGitExplorer && dotGitExplorer.tracking && dotGitExplorer.otherLanguage",
+          "group": "navigation@2"
+        },
+        {
+          "command": "dotGitExplorer.enableCompareMode.otherLanguage",
+          "when": "view == dotGitExplorer && dotGitExplorer.tracking && !dotGitExplorer.compareMode && dotGitExplorer.otherLanguage",
+          "group": "navigation@3"
+        },
+        {
+          "command": "dotGitExplorer.disableCompareMode.otherLanguage",
+          "when": "view == dotGitExplorer && dotGitExplorer.tracking && dotGitExplorer.compareMode && dotGitExplorer.otherLanguage",
+          "group": "navigation@3"
+        },
+        {
+          "command": "dotGitExplorer.selectLanguage.otherLanguage",
+          "when": "(view == dotGitExplorer || view == dotGitObjects) && dotGitExplorer.otherLanguage",
+          "group": "navigation@9"
+        },
+        {
+          "command": "dotGitExplorer.copyFilesMarkdown.otherLanguage",
+          "when": "view == dotGitExplorer && dotGitExplorer.otherLanguage",
+          "group": "markdown@1"
+        },
+        {
+          "command": "dotGitExplorer.copyFilesMarkdownAll.otherLanguage",
+          "when": "view == dotGitExplorer && dotGitExplorer.otherLanguage",
+          "group": "markdown@2"
+        },
+        {
+          "command": "dotGitExplorer.copyObjectsMarkdown.otherLanguage",
+          "when": "view == dotGitObjects && dotGitExplorer.otherLanguage",
+          "group": "markdown@1"
+        },
+        {
+          "command": "dotGitExplorer.copyObjectsMarkdownAll.otherLanguage",
+          "when": "view == dotGitObjects && dotGitExplorer.otherLanguage",
           "group": "markdown@2"
         }
       ],
       "view/item/context": [
         {
           "command": "dotGitExplorer.compareWithSnapshot",
-          "when": "view == dotGitExplorer && dotGitExplorer.tracking && viewItem =~ /^gitEntry\\.file(\\.(index|commitGraph|midx|reflog|ref|text)(\\.link)?)?$/",
+          "when": "view == dotGitExplorer && dotGitExplorer.tracking && viewItem =~ /^gitEntry\\.file(\\.(index|commitGraph|midx|reflog|ref|text)(\\.link)?)?$/ && !dotGitExplorer.otherLanguage",
           "group": "0_snapshot"
         },
         {
           "command": "dotGitExplorer.revealInOS",
-          "when": "view == dotGitExplorer && viewItem =~ /^(gitEntry|workEntry\\.(root|dir|file))/"
+          "when": "view == dotGitExplorer && viewItem =~ /^(gitEntry|workEntry\\.(root|dir|file))/ && !dotGitExplorer.otherLanguage"
         },
         {
           "command": "dotGitExplorer.copyPath",
-          "when": "view == dotGitExplorer && viewItem =~ /^(gitEntry|workEntry)/"
+          "when": "view == dotGitExplorer && viewItem =~ /^(gitEntry|workEntry)/ && !dotGitExplorer.otherLanguage"
         },
         {
           "command": "dotGitExplorer.openRaw",
-          "when": "view == dotGitExplorer && viewItem =~ /^gitEntry\\.file\\.(index|object|pack|packIndex|commitGraph|midx|reflog|rev|bitmap|ref|text)(\\.link)?$/"
+          "when": "view == dotGitExplorer && viewItem =~ /^gitEntry\\.file\\.(index|object|pack|packIndex|commitGraph|midx|reflog|rev|bitmap|ref|text)(\\.link)?$/ && !dotGitExplorer.otherLanguage"
         },
         {
           "command": "dotGitExplorer.followLink",
-          "when": "view == dotGitExplorer && viewItem =~ /link$/"
+          "when": "view == dotGitExplorer && viewItem =~ /link$/ && !dotGitExplorer.otherLanguage"
         },
         {
           "command": "dotGitExplorer.openDecoded",
-          "when": "view == dotGitExplorer && viewItem == gitEntry.file.text.link"
+          "when": "view == dotGitExplorer && viewItem == gitEntry.file.text.link && !dotGitExplorer.otherLanguage"
         },
         {
           "command": "dotGitExplorer.revealInDotGitView",
-          "when": "view == dotGitObjects && viewItem =~ /^gitObject\\.(repo|index|refs|packs|ref|pack|packEntry|object)$/"
+          "when": "view == dotGitObjects && viewItem =~ /^gitObject\\.(repo|index|refs|packs|ref|pack|packEntry|object)$/ && !dotGitExplorer.otherLanguage"
+        },
+        {
+          "command": "dotGitExplorer.compareWithSnapshot.otherLanguage",
+          "when": "view == dotGitExplorer && dotGitExplorer.tracking && viewItem =~ /^gitEntry\\.file(\\.(index|commitGraph|midx|reflog|ref|text)(\\.link)?)?$/ && dotGitExplorer.otherLanguage",
+          "group": "0_snapshot"
+        },
+        {
+          "command": "dotGitExplorer.revealInOS.otherLanguage",
+          "when": "view == dotGitExplorer && viewItem =~ /^(gitEntry|workEntry\\.(root|dir|file))/ && dotGitExplorer.otherLanguage"
+        },
+        {
+          "command": "dotGitExplorer.copyPath.otherLanguage",
+          "when": "view == dotGitExplorer && viewItem =~ /^(gitEntry|workEntry)/ && dotGitExplorer.otherLanguage"
+        },
+        {
+          "command": "dotGitExplorer.openRaw.otherLanguage",
+          "when": "view == dotGitExplorer && viewItem =~ /^gitEntry\\.file\\.(index|object|pack|packIndex|commitGraph|midx|reflog|rev|bitmap|ref|text)(\\.link)?$/ && dotGitExplorer.otherLanguage"
+        },
+        {
+          "command": "dotGitExplorer.followLink.otherLanguage",
+          "when": "view == dotGitExplorer && viewItem =~ /link$/ && dotGitExplorer.otherLanguage"
+        },
+        {
+          "command": "dotGitExplorer.openDecoded.otherLanguage",
+          "when": "view == dotGitExplorer && viewItem == gitEntry.file.text.link && dotGitExplorer.otherLanguage"
+        },
+        {
+          "command": "dotGitExplorer.revealInDotGitView.otherLanguage",
+          "when": "view == dotGitObjects && viewItem =~ /^gitObject\\.(repo|index|refs|packs|ref|pack|packEntry|object)$/ && dotGitExplorer.otherLanguage"
         }
       ],
       "commandPalette": [
@@ -371,15 +617,15 @@
         },
         {
           "command": "dotGitExplorer.clearSnapshot",
-          "when": "dotGitExplorer.tracking"
+          "when": "dotGitExplorer.tracking && !dotGitExplorer.otherLanguage"
         },
         {
           "command": "dotGitExplorer.startSnapshot",
-          "when": "!dotGitExplorer.tracking"
+          "when": "!dotGitExplorer.tracking && !dotGitExplorer.otherLanguage"
         },
         {
           "command": "dotGitExplorer.showSnapshotChanges",
-          "when": "dotGitExplorer.tracking"
+          "when": "dotGitExplorer.tracking && !dotGitExplorer.otherLanguage"
         },
         {
           "command": "dotGitExplorer.revealInDotGitView",
@@ -400,6 +646,118 @@
         {
           "command": "dotGitExplorer.copyObjectsMarkdownAll",
           "when": "false"
+        },
+        {
+          "command": "dotGitExplorer.enableCompareMode",
+          "when": "dotGitExplorer.tracking && !dotGitExplorer.compareMode && !dotGitExplorer.otherLanguage"
+        },
+        {
+          "command": "dotGitExplorer.disableCompareMode",
+          "when": "dotGitExplorer.tracking && dotGitExplorer.compareMode && !dotGitExplorer.otherLanguage"
+        },
+        {
+          "command": "dotGitExplorer.refresh",
+          "when": "!dotGitExplorer.otherLanguage"
+        },
+        {
+          "command": "dotGitExplorer.selectLanguage",
+          "when": "!dotGitExplorer.otherLanguage"
+        },
+        {
+          "command": "dotGitExplorer.addRepository",
+          "when": "!dotGitExplorer.otherLanguage"
+        },
+        {
+          "command": "dotGitExplorer.removeRepository",
+          "when": "!dotGitExplorer.otherLanguage"
+        },
+        {
+          "command": "dotGitExplorer.show",
+          "when": "!dotGitExplorer.otherLanguage"
+        },
+        {
+          "command": "dotGitExplorer.compareWithSnapshot.otherLanguage",
+          "when": "false"
+        },
+        {
+          "command": "dotGitExplorer.revealInOS.otherLanguage",
+          "when": "false"
+        },
+        {
+          "command": "dotGitExplorer.copyPath.otherLanguage",
+          "when": "false"
+        },
+        {
+          "command": "dotGitExplorer.openRaw.otherLanguage",
+          "when": "false"
+        },
+        {
+          "command": "dotGitExplorer.followLink.otherLanguage",
+          "when": "false"
+        },
+        {
+          "command": "dotGitExplorer.openDecoded.otherLanguage",
+          "when": "false"
+        },
+        {
+          "command": "dotGitExplorer.clearSnapshot.otherLanguage",
+          "when": "dotGitExplorer.tracking && dotGitExplorer.otherLanguage"
+        },
+        {
+          "command": "dotGitExplorer.startSnapshot.otherLanguage",
+          "when": "!dotGitExplorer.tracking && dotGitExplorer.otherLanguage"
+        },
+        {
+          "command": "dotGitExplorer.showSnapshotChanges.otherLanguage",
+          "when": "dotGitExplorer.tracking && dotGitExplorer.otherLanguage"
+        },
+        {
+          "command": "dotGitExplorer.revealInDotGitView.otherLanguage",
+          "when": "false"
+        },
+        {
+          "command": "dotGitExplorer.copyFilesMarkdown.otherLanguage",
+          "when": "false"
+        },
+        {
+          "command": "dotGitExplorer.copyFilesMarkdownAll.otherLanguage",
+          "when": "false"
+        },
+        {
+          "command": "dotGitExplorer.copyObjectsMarkdown.otherLanguage",
+          "when": "false"
+        },
+        {
+          "command": "dotGitExplorer.copyObjectsMarkdownAll.otherLanguage",
+          "when": "false"
+        },
+        {
+          "command": "dotGitExplorer.enableCompareMode.otherLanguage",
+          "when": "dotGitExplorer.tracking && !dotGitExplorer.compareMode && dotGitExplorer.otherLanguage"
+        },
+        {
+          "command": "dotGitExplorer.disableCompareMode.otherLanguage",
+          "when": "dotGitExplorer.tracking && dotGitExplorer.compareMode && dotGitExplorer.otherLanguage"
+        },
+        {
+          "command": "dotGitExplorer.refresh.otherLanguage",
+          "when": "dotGitExplorer.otherLanguage"
+        },
+        {
+          "command": "dotGitExplorer.selectLanguage.otherLanguage",
+          "when": "dotGitExplorer.otherLanguage"
+        },
+        {
+          "command": "dotGitExplorer.addRepository.otherLanguage",
+          "when": "dotGitExplorer.otherLanguage"
+        },
+        {
+          "command": "dotGitExplorer.removeRepository.otherLanguage",
+          "when": "dotGitExplorer.otherLanguage"
+        },
+        {
+          "command": "dotGitExplorer.show.otherLanguage",
+          "when": "dotGitExplorer.otherLanguage"
         }
       ]
     },

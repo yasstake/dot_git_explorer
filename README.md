@@ -164,11 +164,13 @@ walkthrough (`git init` → `add` → `commit` → `branch` → `merge` → `gc`
   every change, removed files included. Press the stop button to clear the snapshot. A file counts as
   changed when its size, modification time or inode differs (git rewrites files via a `.lock` file).
   Right-click a file → **Compare with Snapshot** to see its decoded contents then and now side by side.
+  To compare several files, turn on **compare mode** with the button next to the list button: a click on
+  a changed file (`M`) in `.git` then opens the comparison, and other files open as usual.
   The contents are kept in memory only; nothing is written to disk.
 - Display language: English or Japanese (日本語). Use the globe button on the view title
   (Select Display Language) or the setting `dotGitExplorer.language` (`auto` follows VS Code's
   display language). Only the viewer's own words change; stored file contents are never translated.
-  Command and view names follow VS Code's display language.
+  Menus, buttons and command names follow it too; only the settings page follows VS Code's display language.
 
 ## 日本語
 
@@ -209,7 +211,8 @@ git のコマンドは、結局のところ `.git` の中のファイルを読�
   `.git` と同じように追加・変更されたファイルに印が付きます。ツールチップに `git status --short` の記号が出ます。
 - **スナップショットと比較**：git コマンドの前後で、`index` や ref、reflog などの中身がどう変わったかを、解析した形で
   左右に並べて表示します。変更前の中身はメモリにだけ保持し、ディスクには何も書き込みません。
-- **日本語 / English** 表示。ビュータイトルの地球儀ボタンで切り替えられます。
+  一覧ボタンの隣のボタンで**比較モード**をオンにすると、`.git` 内の変化したファイル（`M`）をクリックするだけで比較できます。
+- **日本語 / English** 表示。ビュータイトルの地球儀ボタンで切り替えられます。メニューやボタンの説明も切り替わります。
 
 ### インストール
 

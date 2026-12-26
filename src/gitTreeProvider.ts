@@ -18,6 +18,7 @@ import { StateViewProvider } from './stateView';
 import { readLooseObjectType } from './git/objects';
 import { objectTypeIcon, refIcon, roleIcon } from './objectIcons';
 import { describeStatus, workUri, WorktreeTracker } from './worktreeTracker';
+import { neverChanges } from './savedContents';
 
 const STATE_ICONS: Partial<Record<StateKind, string>> = {
   config: 'settings-gear', description: 'note', exclude: 'eye-closed', attributes: 'symbol-property', sparse: 'filter',
@@ -65,6 +66,9 @@ export class GitNode {
 export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode.Disposable {
   private readonly changeEmitter = new vscode.EventEmitter<GitNode | undefined>();
   readonly onDidChangeTreeData = this.changeEmitter.event;
+
+  /** Compare mode: a click on a file changed after the snapshot compares it, instead of opening it. */
+  compareMode = false;
 
   private roots: GitNode[] | undefined;
   /** Working tree of each shown git dir. */
@@ -231,6 +235,10 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
         item.iconPath = new vscode.ThemeIcon('file-binary');
       } else {
         item.command = { command: 'vscode.open', title: 'Open', arguments: [uri, { preview: true }] };
+      }
+      if (this.compareMode && item.command && !neverChanges(node.relPath.split(path.sep).join('/'))) {
+        // Whether the file has changed is looked up at the click: rows are not listed again for every change.
+        item.command = { command: 'dotGitExplorer.openOrCompare', title: 'Open or Compare with Snapshot', arguments: [node, item.command] };
       }
     }
     return item;

@@ -222,9 +222,47 @@ export async function run(): Promise<void> {
   const changeLinks = await vscode.commands.executeCommand<vscode.DocumentLink[]>('vscode.executeLinkProvider', list.uri, 100);
   assert.ok(changeLinks.some((l) => l.target?.scheme === 'command' && l.target.path === 'dotGitExplorer.compareWithSnapshot'));
   assert.equal(listing(), listed);
+
+  // Compare mode: off at first; on, a click compares a changed file and opens any other file as usual.
+  const row = async (name: string) => (await provider.getChildren()).find((n) => n.relPath === name)!;
+  const click = async (node: GitNode) => {
+    const c = provider.getTreeItem(node).command!;
+    await vscode.commands.executeCommand(c.command, ...(c.arguments ?? []));
+    return vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  };
+  assert.ok(await click(await row('description')) instanceof vscode.TabInputText, 'compare mode must be off at first');
+  await vscode.commands.executeCommand('dotGitExplorer.enableCompareMode');
+  assert.ok(api.view.description, 'the view must say that compare mode is on');
+  assert.match(api.view.message ?? '', /\(M\)|（M）/);
+  const compared = await click(await row('description'));
+  assert.ok(compared instanceof vscode.TabInputTextDiff, 'a changed file must be compared');
+  assert.ok(compared.original.path.endsWith('/description'));
+  const unchanged = await click(await row('config'));
+  assert.ok(unchanged instanceof vscode.TabInputText && unchanged.uri.path.endsWith('/config'), 'an unchanged file must open as usual');
+  const newRef = await click(new (head.constructor as typeof GitNode)(added, gitDir, false));
+  assert.ok(newRef instanceof vscode.TabInputText && newRef.uri.path.endsWith('/snapshot-test'), 'an added file must open as usual');
+  // A file that changes while the mode is on is compared too, although its row was listed before.
+  const configRow = provider.getTreeItem(await row('config')).command!;
+  const config0 = fs.readFileSync(path.join(gitDir, 'config'), 'utf8');
+  fs.writeFileSync(path.join(gitDir, 'config'), `${config0}[demo]\n\tx = 1\n`);
+  await api.tracker.update();
+  await vscode.commands.executeCommand(configRow.command, ...(configRow.arguments ?? []));
+  assert.ok(vscode.window.tabGroups.activeTabGroup.activeTab?.input instanceof vscode.TabInputTextDiff, 'a file changed later must be compared');
+  fs.writeFileSync(path.join(gitDir, 'config'), config0);
+  await vscode.commands.executeCommand('dotGitExplorer.disableCompareMode');
+  assert.equal(api.view.description, undefined);
+  assert.ok(await click(await row('description')) instanceof vscode.TabInputText, 'compare mode off: opens as usual');
+  // Clearing the snapshot turns the mode off, and it cannot be turned on without one.
+  await vscode.commands.executeCommand('dotGitExplorer.enableCompareMode');
+  assert.equal(provider.compareMode, true);
+  assert.equal(listing(), listed);
   fs.writeFileSync(orig, text0);
 
   await vscode.commands.executeCommand('dotGitExplorer.clearSnapshot');
+  assert.equal(provider.compareMode, false);
+  assert.equal(api.view.description, undefined);
+  await vscode.commands.executeCommand('dotGitExplorer.enableCompareMode');
+  assert.equal(provider.compareMode, false);
   assert.equal(api.tracker.provideFileDecoration(treeUri(added)), undefined);
   fs.unlinkSync(added);
   console.log('integration test passed');

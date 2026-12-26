@@ -18,6 +18,7 @@ import { WorktreeTracker } from './worktreeTracker';
 import { Repositories } from './repositories';
 import { copyViewAsMarkdown, ExpansionTracker } from './copyViewMarkdown';
 import { T } from './git/i18n';
+import { applyMenuLanguage, registerOtherLanguageCommands } from './menuLanguage';
 import {
   BITMAP_SCHEME, ObjectLinkProvider, PACK_ENTRY_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PackViewProvider, REV_SCHEME,
 } from './packView';
@@ -37,7 +38,7 @@ function registerView(scheme: string, provider: vscode.TextDocumentContentProvid
 }
 
 export function activate(context: vscode.ExtensionContext): { provider: GitTreeProvider; objectsProvider: ObjectsTreeProvider; tracker: SnapshotTracker; view: vscode.TreeView<GitNode> } {
-  applyLocale();
+  applyMenuLanguage(context.extension, applyLocale());
   const repos = new Repositories(context.workspaceState);
   // Working directory shown in the .git view, with git status letters on what changed.
   const work = new WorktreeTracker();
@@ -54,12 +55,35 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     showCollapseAll: true,
   });
 
+  const showObjectsTitle = () => {
+    objectsView.title = T`Git objects (inside files)`;
+  };
+  showObjectsTitle();
+
   // Snapshot button: colour what changes in .git after it is pressed, until it is pressed again.
   const tracker = new SnapshotTracker();
   const showTrackingMessage = () => {
-    view.message = tracker.message();
+    const message = tracker.message();
+    // The title may be cut off in a narrow side bar; this line wraps.
+    view.message = message && provider.compareMode ? `${message}\n${T`Compare mode: click a changed file (M) to compare it`}` : message;
   };
   void vscode.commands.executeCommand('setContext', 'dotGitExplorer.tracking', false);
+
+  // Compare mode: off at first, only while there is a snapshot, and not remembered anywhere.
+  const showCompareMode = () => {
+    view.description = provider.compareMode ? T`Compare mode` : undefined;
+    showTrackingMessage();
+  };
+  const setCompareMode = async (on: boolean): Promise<void> => {
+    on &&= tracker.isTracking;
+    if (on !== provider.compareMode) {
+      provider.compareMode = on;
+      showCompareMode();
+      provider.refresh(); // the rows get the other click command
+    }
+    await vscode.commands.executeCommand('setContext', 'dotGitExplorer.compareMode', on);
+  };
+  void setCompareMode(false);
 
   // Refresh (debounced) when something under any shown .git directory changes.
   let watchers: vscode.Disposable[] = [];
@@ -162,6 +186,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
   let activeView = vscode.window.activeTextEditor?.document.uri.toString();
 
   context.subscriptions.push(
+    ...registerOtherLanguageCommands(context.extension),
     repos,
     repos.onDidChange(() => {
       provider.refresh();
@@ -193,7 +218,12 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     work,
     work.onDidChange(() => provider.refresh()),
     { dispose: () => workTimer && clearTimeout(workTimer) },
-    tracker.onDidChange(showTrackingMessage),
+    tracker.onDidChange(() => {
+      showTrackingMessage();
+      if (!tracker.isTracking) {
+        void setCompareMode(false);
+      }
+    }),
     tracker.onDidAddOrRemoveFiles(() => {
       provider.refresh();
       objectsProvider.refresh();
@@ -209,6 +239,16 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     }),
     vscode.commands.registerCommand('dotGitExplorer.compareWithSnapshot', (node: { fullPath: string; gitDir: string }) =>
       compareWithSnapshot(tracker, node.fullPath, node.gitDir)),
+    vscode.commands.registerCommand('dotGitExplorer.enableCompareMode', () => setCompareMode(true)),
+    vscode.commands.registerCommand('dotGitExplorer.disableCompareMode', () => setCompareMode(false)),
+    // A click in compare mode. Like an ordinary click, it leaves the keyboard focus in the tree.
+    vscode.commands.registerCommand('dotGitExplorer.openOrCompare', (node: GitNode, open: vscode.Command) => {
+      if (tracker.hasChanged(node.fullPath)) {
+        return compareWithSnapshot(tracker, node.fullPath, node.gitDir, true);
+      }
+      const [uri, options] = open.arguments ?? [];
+      return vscode.commands.executeCommand(open.command, uri, { ...options, preserveFocus: true });
+    }),
     snapshotView,
     ...registerView(SNAPSHOT_SCHEME, snapshotView),
     vscode.workspace.registerTextDocumentContentProvider(CHANGES_SCHEME, snapshotView),
@@ -308,12 +348,13 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     ),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('dotGitExplorer.language')) {
-        applyLocale();
+        applyMenuLanguage(context.extension, applyLocale());
+        showObjectsTitle();
         provider.refresh();
         objectsProvider.refresh();
         refreshAllViews();
         snapshotView.refresh();
-        showTrackingMessage();
+        showCompareMode();
       }
     }),
     vscode.commands.registerCommand('dotGitExplorer.selectLanguage', async () => {
