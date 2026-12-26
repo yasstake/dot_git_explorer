@@ -1,3 +1,30 @@
+> [!WARNING]
+> ### Security Notice – December 26, 2026
+>
+> Dot Git Explorer was removed from the Visual Studio
+> Marketplace under the classification "Untrustworthy".
+>
+> An investigation of the original locally built release
+> (v0.0.2) identified an obsolete compiled unit test that
+> was unintentionally included due to a stale build artifact.
+>
+> Subsequent releases have been built in clean environments
+> using GitHub Actions.
+>
+> The distributed v0.0.13 package has been verified to
+> contain no such obsolete test file. All 49 JavaScript
+> files matched a clean build of the corresponding source.
+>
+> The specific reason for Microsoft's classification
+> remains unknown. A manual review has been requested.
+>
+> Please refrain from installing the extension pending
+> further clarification.
+>
+> [Investigation details and updates](https://github.com/yasstake/dot_git_explorer/issues/40)
+
+
+
 # Dot Git Explorer
 
 ![Dot Git Explorer画面](https://github.com/yasstake/dot_git_explorer/blob/main/images/git_explorer.gif?raw=true "")
