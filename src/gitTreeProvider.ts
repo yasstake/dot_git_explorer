@@ -231,10 +231,10 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
         item.contextValue = 'gitEntry.file.text';
       } else if (isKnownBinary(node.relPath)) {
         // Let VS Code pick a suitable editor (it offers "open anyway" / hex editor for binaries).
-        item.command = { command: 'vscode.open', title: 'Open', arguments: [uri] };
+        item.command = { command: 'vscode.open', title: 'Open', arguments: [vscode.Uri.file(node.fullPath)] };
         item.iconPath = new vscode.ThemeIcon('file-binary');
       } else {
-        item.command = { command: 'vscode.open', title: 'Open', arguments: [uri, { preview: true }] };
+        item.command = { command: 'vscode.open', title: 'Open', arguments: [vscode.Uri.file(node.fullPath), { preview: true }] };
       }
       if (this.compareMode && item.command && !neverChanges(node.relPath.split(path.sep).join('/'))) {
         // Whether the file has changed is looked up at the click: rows are not listed again for every change.
@@ -242,6 +242,13 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
       }
     }
     return item;
+  }
+
+  /** The view an ordinary click on a file opens. */
+  viewUri(node: GitNode): vscode.Uri | undefined {
+    const command = this.getTreeItem(node).command;
+    const open = command?.command === 'dotGitExplorer.openOrCompare' ? command.arguments?.[1] as vscode.Command : command;
+    return open?.arguments?.[0] as vscode.Uri | undefined;
   }
 
   /** The command that opens a file's decoded view (used from the context menu of link files). */

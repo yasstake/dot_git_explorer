@@ -18,6 +18,7 @@ import { WorktreeTracker } from './worktreeTracker';
 import { Repositories } from './repositories';
 import { copyViewAsMarkdown, ExpansionTracker } from './copyViewMarkdown';
 import { T } from './git/i18n';
+import { switchOpenTabs } from './compareTabs';
 import { applyMenuLanguage, registerOtherLanguageCommands } from './menuLanguage';
 import {
   BITMAP_SCHEME, ObjectLinkProvider, PACK_ENTRY_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PackViewProvider, REV_SCHEME,
@@ -74,14 +75,23 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     view.description = provider.compareMode ? T`Compare mode` : undefined;
     showTrackingMessage();
   };
+  let tabSwitch: Promise<void> = Promise.resolve();
   const setCompareMode = async (on: boolean): Promise<void> => {
     on &&= tracker.isTracking;
-    if (on !== provider.compareMode) {
+    const switched = on !== provider.compareMode;
+    if (switched) {
       provider.compareMode = on;
       showCompareMode();
       provider.refresh(); // the rows get the other click command
     }
     await vscode.commands.executeCommand('setContext', 'dotGitExplorer.compareMode', on);
+    if (switched) {
+      // Files that are already open follow the button, one switch after the other.
+      tabSwitch = tabSwitch.then(() => switchOpenTabs(on, tracker,
+        ({ file, gitDir }) => provider.viewUri(new GitNode(file, gitDir, false)), () => provider.compareMode === on))
+        .catch((err) => console.warn('Dot Git Explorer: cannot switch the open files', err));
+      await tabSwitch;
+    }
   };
   void setCompareMode(false);
 
@@ -244,7 +254,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
     // A click in compare mode. Like an ordinary click, it leaves the keyboard focus in the tree.
     vscode.commands.registerCommand('dotGitExplorer.openOrCompare', (node: GitNode, open: vscode.Command) => {
       if (tracker.hasChanged(node.fullPath)) {
-        return compareWithSnapshot(tracker, node.fullPath, node.gitDir, true);
+        return compareWithSnapshot(tracker, node.fullPath, node.gitDir, { preserveFocus: true });
       }
       const [uri, options] = open.arguments ?? [];
       return vscode.commands.executeCommand(open.command, uri, { ...options, preserveFocus: true });
