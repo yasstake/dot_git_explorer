@@ -1,6 +1,7 @@
 import { T } from './git/i18n';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { rawUri } from './rawFileSystem';
 import { treeUri } from './treeUri';
 import type { Repositories } from './repositories';
 import {
@@ -231,10 +232,10 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
         item.contextValue = 'gitEntry.file.text';
       } else if (isKnownBinary(node.relPath)) {
         // Let VS Code pick a suitable editor (it offers "open anyway" / hex editor for binaries).
-        item.command = { command: 'vscode.open', title: 'Open', arguments: [vscode.Uri.file(node.fullPath)] };
+        item.command = { command: 'vscode.open', title: 'Open', arguments: [rawUri(node.fullPath)] };
         item.iconPath = new vscode.ThemeIcon('file-binary');
       } else {
-        item.command = { command: 'vscode.open', title: 'Open', arguments: [vscode.Uri.file(node.fullPath), { preview: true }] };
+        item.command = { command: 'vscode.open', title: 'Open', arguments: [rawUri(node.fullPath), { preview: true }] };
       }
       if (this.compareMode && item.command && !neverChanges(node.relPath.split(path.sep).join('/'))) {
         // Whether the file has changed is looked up at the click: rows are not listed again for every change.
@@ -296,6 +297,7 @@ export class GitTreeProvider implements vscode.TreeDataProvider<GitNode>, vscode
     item.tooltip = lines.join('\n');
     item.contextValue = node.isDirectory ? 'workEntry.dir' : 'workEntry.file';
     if (!node.isDirectory) {
+      // The user's own file, not part of .git: opened for editing, as in the Explorer.
       item.command = { command: 'vscode.open', title: 'Open', arguments: [vscode.Uri.file(node.fullPath), { preview: true }] };
     }
     return item;

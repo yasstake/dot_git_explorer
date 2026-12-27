@@ -7,6 +7,9 @@
   Tabs keep their place, and pinned tabs are left as they are.
 - Files in `.git` that the viewer does not know (left there by other tools) open again when clicked. They
   ended in an error instead.
+- Everything opened from `.git` is now read-only in the editor too. **Open Raw File**, files the viewer does not
+  know and the targets of links used to open as ordinary files, which could be edited and saved by mistake.
+  Files in the working directory still open for editing.
 
 ## 0.2.0
 

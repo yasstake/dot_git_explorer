@@ -43,7 +43,8 @@
   ],
   "main": "./out/src/extension.js",
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onFileSystem:dotgit-raw"
   ],
   "contributes": {
     "colors": [

@@ -19,6 +19,7 @@ import { Repositories } from './repositories';
 import { copyViewAsMarkdown, ExpansionTracker } from './copyViewMarkdown';
 import { T } from './git/i18n';
 import { switchOpenTabs } from './compareTabs';
+import { RawFileSystem, rawUri } from './rawFileSystem';
 import { applyMenuLanguage, registerOtherLanguageCommands } from './menuLanguage';
 import {
   BITMAP_SCHEME, ObjectLinkProvider, PACK_ENTRY_SCHEME, PACK_INDEX_SCHEME, PACK_SCHEME, PackViewProvider, REV_SCHEME,
@@ -197,6 +198,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
 
   context.subscriptions.push(
     ...registerOtherLanguageCommands(context.extension),
+    RawFileSystem.register(),
     repos,
     repos.onDidChange(() => {
       provider.refresh();
@@ -313,7 +315,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
       }
     }),
     vscode.commands.registerCommand('dotGitExplorer.openRaw', (node: GitNode) =>
-      vscode.commands.executeCommand('vscode.open', vscode.Uri.file(node.fullPath)),
+      vscode.commands.executeCommand('vscode.open', rawUri(node.fullPath)),
     ),
     view,
     objectsProvider,
@@ -402,7 +404,7 @@ export function activate(context: vscode.ExtensionContext): { provider: GitTreeP
       // Outside every shown .git: let the OS file manager show the folder.
       await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(target));
     } else {
-      await vscode.commands.executeCommand('vscode.open', vscode.Uri.file(target));
+      await vscode.commands.executeCommand('vscode.open', rawUri(target));
     }
   }
 

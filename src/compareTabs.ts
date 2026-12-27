@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import * as vscode from 'vscode';
 import { COMMIT_GRAPH_SCHEME, MIDX_SCHEME } from './graphView';
 import { INDEX_SCHEME } from './indexView';
+import { RAW_SCHEME } from './rawFileSystem';
 import { REFLOG_SCHEME } from './reflogView';
 import { REF_SCHEME } from './refView';
 import type { SnapshotTracker } from './snapshotTracker';
@@ -37,7 +38,7 @@ function fileToSwitch(tab: vscode.Tab, compare: boolean, tracker: SnapshotTracke
   if (!changedIn) {
     return undefined;
   }
-  if (uri.scheme === 'file') {
+  if (uri.scheme === RAW_SCHEME) {
     // Files without a decoded view are opened as they are. Any other raw file was asked for as such.
     return viewOf({ file, gitDir: changedIn })?.toString() === uri.toString() ? { file, gitDir: changedIn } : undefined;
   }
