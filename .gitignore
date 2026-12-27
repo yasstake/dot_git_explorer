@@ -2,3 +2,8 @@ node_modules/
 out/
 *.vsix
 .vscode-test/
+.DS_Store
+.claude/
+EVIDENCE/
+/npm_audit.json
+/*.txt
