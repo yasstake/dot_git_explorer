@@ -12,3 +12,8 @@ scripts/**
 *.vsix
 CLAUDE.md
 images/git_explorer.gif
+**/.DS_Store
+.claude/**
+EVIDENCE/**
+npm_audit.json
+*.txt

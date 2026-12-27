@@ -4,8 +4,10 @@ import * as vscode from 'vscode';
 import type { GitNode, GitTreeProvider } from '../../src/gitTreeProvider';
 import type { ObjectsTreeProvider } from '../../src/objectsTreeProvider';
 import type { SnapshotTracker } from '../../src/snapshotTracker';
+import { rawUri } from '../../src/rawFileSystem';
 import { treeUri } from '../../src/treeUri';
 import * as fs from 'fs';
+import * as os from 'os';
 
 export async function run(): Promise<void> {
   const ext = vscode.extensions.getExtension('yasstake.dot-git-explorer');
@@ -252,6 +254,107 @@ export async function run(): Promise<void> {
   await vscode.commands.executeCommand('dotGitExplorer.disableCompareMode');
   assert.equal(api.view.description, undefined);
   assert.ok(await click(await row('description')) instanceof vscode.TabInputText, 'compare mode off: opens as usual');
+  // Files that are already open follow the button, in their place, and the tab in front stays in front.
+  await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+  for (const name of ['description', 'info/exclude', 'HEAD']) {
+    const uri = provider.viewUri(new (head.constructor as typeof GitNode)(path.join(gitDir, name), gitDir, false))!;
+    await vscode.window.showTextDocument(uri, { preview: false });
+  }
+  const tabs = () => vscode.window.tabGroups.activeTabGroup.tabs.map((t) => {
+    const uri = t.input instanceof vscode.TabInputTextDiff ? t.input.modified : (t.input as vscode.TabInputText).uri;
+    return `${t.input instanceof vscode.TabInputTextDiff ? 'compare ' : ''}${path.basename(uri.path)}${t.isActive ? ' *' : ''}`;
+  });
+  await vscode.commands.executeCommand('dotGitExplorer.enableCompareMode');
+  assert.deepEqual(tabs(), ['compare description', 'exclude', 'HEAD *']);
+  await vscode.commands.executeCommand('dotGitExplorer.disableCompareMode');
+  assert.deepEqual(tabs(), ['description', 'exclude', 'HEAD *']);
+  await vscode.window.showTextDocument(provider.viewUri(await row('description'))!, { preview: false });
+  await vscode.commands.executeCommand('dotGitExplorer.enableCompareMode');
+  assert.deepEqual(tabs(), ['compare description *', 'exclude', 'HEAD']);
+  await vscode.commands.executeCommand('dotGitExplorer.disableCompareMode');
+  assert.deepEqual(tabs(), ['description *', 'exclude', 'HEAD']);
+  // What is opened from .git cannot be edited or saved: the file on disk stays as it is.
+  const tryToChange = async (file: string) => {
+    const before = fs.readFileSync(file);
+    const doc = vscode.window.activeTextEditor!.document;
+    assert.equal(vscode.Uri.file(doc.uri.path).fsPath, vscode.Uri.file(file).fsPath, 'another file is in front');
+    await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
+    await vscode.commands.executeCommand('type', { text: 'X' });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const typed = doc.isDirty;
+    // Typing needs a focused window, which a test run may not have: also edit and save through the API.
+    await vscode.window.activeTextEditor!.edit((e) => e.insert(new vscode.Position(0, 0), 'Y'));
+    await Promise.resolve(doc.save()).catch(() => false);
+    const written = !before.equals(fs.readFileSync(file));
+    if (doc.isDirty) {
+      await vscode.commands.executeCommand('workbench.action.files.revert');
+    }
+    if (written) {
+      fs.writeFileSync(file, before);
+    }
+    return { typed, written };
+  };
+  const readOnly = { typed: false, written: false };
+  // A file without a decoded view opens as it is, is compared, and comes back.
+  const unknown = path.join(gitDir, 'unknown-file');
+  fs.writeFileSync(unknown, 'one\n');
+  await vscode.commands.executeCommand('dotGitExplorer.clearSnapshot');
+  await vscode.commands.executeCommand('dotGitExplorer.startSnapshot');
+  fs.writeFileSync(unknown, 'two, longer\n');
+  await api.tracker.update();
+  await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+  await click(await row('unknown-file'));
+  assert.equal(vscode.window.activeTextEditor?.document.getText(), 'two, longer\n');
+  assert.deepEqual(await tryToChange(unknown), readOnly, 'a file without a decoded view must be read-only');
+  await vscode.commands.executeCommand('dotGitExplorer.enableCompareMode');
+  assert.deepEqual(tabs(), ['compare unknown-file *']);
+  await vscode.commands.executeCommand('dotGitExplorer.disableCompareMode');
+  assert.deepEqual(tabs(), ['unknown-file *']);
+  assert.deepEqual(await tryToChange(unknown), readOnly, 'a file must be read-only after compare mode too');
+  // An open raw file follows the changes git makes.
+  const rawDoc = vscode.window.activeTextEditor!.document;
+  fs.writeFileSync(unknown, 'three, longer still\n');
+  for (let i = 0; i < 100 && rawDoc.getText() !== 'three, longer still\n'; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.equal(rawDoc.getText(), 'three, longer still\n', 'an open raw file must be updated');
+  fs.unlinkSync(unknown);
+  // Open Raw File, and a link that leads out of .git.
+  for (const name of ['HEAD', 'config', 'description']) {
+    await vscode.commands.executeCommand('dotGitExplorer.openRaw', await row(name));
+    assert.equal(vscode.window.activeTextEditor?.document.getText(), fs.readFileSync(path.join(gitDir, name), 'utf8'));
+    assert.deepEqual(await tryToChange(path.join(gitDir, name)), readOnly, `raw ${name} must be read-only`);
+  }
+  const outside = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dge-out-')), 'outside.txt');
+  const link = path.join(gitDir, 'outside-link');
+  fs.writeFileSync(outside, 'outside\n');
+  fs.symlinkSync(outside, link);
+  await click(await row('outside-link'));
+  assert.equal(vscode.window.activeTextEditor?.document.getText(), 'outside\n');
+  assert.deepEqual(await tryToChange(outside), readOnly, 'the target of a link must be read-only');
+  fs.unlinkSync(link);
+  fs.rmSync(path.dirname(outside), { recursive: true });
+  // Binary files have no text editor to type in: the file system itself refuses every change.
+  const rawIndex = rawUri(path.join(gitDir, 'index'));
+  assert.deepEqual(Buffer.from(await vscode.workspace.fs.readFile(rawIndex)), fs.readFileSync(path.join(gitDir, 'index')));
+  assert.equal(vscode.workspace.fs.isWritableFileSystem(rawIndex.scheme), false);
+  await assert.rejects(async () => vscode.workspace.fs.writeFile(rawIndex, Buffer.from('x')));
+  await assert.rejects(async () => vscode.workspace.fs.delete(rawIndex));
+  await assert.rejects(async () => vscode.workspace.fs.rename(rawIndex, rawUri(path.join(gitDir, 'index2'))));
+  // The working directory holds the user's own files: they stay editable.
+  const [workRoot] = await provider.getChildren();
+  await click((await provider.getChildren(workRoot)).find((n) => path.basename(n.fullPath) === 'a.txt')!);
+  assert.equal((await tryToChange(path.join(workRoot.fullPath, 'a.txt'))).written, true, 'a file of the working directory must be editable');
+  fs.writeFileSync(orig, 'changed once more\n');
+  await api.tracker.update();
+  // A preview tab too, which is replaced where it is.
+  await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+  await click(await row('description'));
+  await vscode.commands.executeCommand('dotGitExplorer.enableCompareMode');
+  assert.deepEqual(tabs(), ['compare description *']);
+  assert.ok(vscode.window.tabGroups.activeTabGroup.activeTab?.isPreview);
+  await vscode.commands.executeCommand('dotGitExplorer.disableCompareMode');
+  assert.deepEqual(tabs(), ['description *']);
   // Clearing the snapshot turns the mode off, and it cannot be turned on without one.
   await vscode.commands.executeCommand('dotGitExplorer.enableCompareMode');
   assert.equal(provider.compareMode, true);
@@ -260,6 +363,10 @@ export async function run(): Promise<void> {
 
   await vscode.commands.executeCommand('dotGitExplorer.clearSnapshot');
   assert.equal(provider.compareMode, false);
+  for (let i = 0; i < 30 && tabs()[0] !== 'description *'; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.deepEqual(tabs(), ['description *'], 'clearing the snapshot must bring the view back');
   assert.equal(api.view.description, undefined);
   await vscode.commands.executeCommand('dotGitExplorer.enableCompareMode');
   assert.equal(provider.compareMode, false);

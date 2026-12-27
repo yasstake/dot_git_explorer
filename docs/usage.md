@@ -264,7 +264,7 @@ expanded). For a packed object, that is the `.pack` holding it.
 
 | Menu item | What it does |
 | --- | --- |
-| **Open Raw File** | Opens the file as it is, without decoding. Binary files open in VS Code's binary view (or the Hex Editor extension). Use it to see the stored bytes |
+| **Open Raw File** | Opens the file as it is, without decoding. Binary files open in VS Code's binary view (or the Hex Editor extension). Use it to see the stored bytes. Read-only: it cannot be edited or saved |
 | **Follow Link** | For entries that are links (symbolic links, symbolic refs such as `HEAD`, `worktrees/<name>/gitdir`, `commondir`, `objects/info/alternates`): goes to the target. Inside the shown `.git` it is selected in the tree and opened; outside, it opens in the editor or the OS file manager |
 | **Open Decoded View** | Clicking a file that stores a path (`gitdir`, `commondir`, `alternates`, ...) goes to where it points. Use this item to see the file itself instead |
 | **Reveal in File Explorer** | Shows the entry in the OS file manager |
@@ -517,6 +517,7 @@ they need no update. If something still looks stale, close and reopen the tab or
 Right-click → **Open Raw File**. Microsoft's Hex Editor extension is handy for a hex view.
 
 **Can the extension damage .git?**
-No. It never writes to `.git`. Every view is a virtual document and cannot be saved.
+No. It never writes to `.git`, and everything it opens from `.git`, raw files included, is read-only and cannot be saved.
+Files in the working directory are your own files: they open as usual and can be edited.
 
 Report bugs or ideas at [GitHub Issues](https://github.com/yasstake/dot_git_explorer/issues).
