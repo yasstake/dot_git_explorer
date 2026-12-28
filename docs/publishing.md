@@ -16,6 +16,10 @@ the extension and creates the release, using that version's section of `CHANGELO
    Or run it by hand: **Actions → Release → Run workflow** (uses the version in `package.json` and
    creates the tag). Running it again for a version that already has a release replaces the `.vsix`.
 
+While `.github/release-notice.md` exists, its text (now the security notice about the Marketplace removal)
+is put on top of the notes of every new release. Edit the file to change the notice, and delete it when the
+notice is no longer needed. Releases that are already published keep their notes.
+
 Every CI run also keeps the built `.vsix` for 30 days as a download on the run's page
 (**Actions → CI → the run → Artifacts**), for trying a change before it is released.
 

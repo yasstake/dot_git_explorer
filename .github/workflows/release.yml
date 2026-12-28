@@ -50,12 +50,19 @@ jobs:
       - run: npm test
       - name: Package
         run: npx --no -- vsce package --out "dot-git-explorer-${{ steps.version.outputs.version }}.vsix"
+      # .github/release-notice.md, while it exists, goes on top of the notes of every release.
       - name: Release notes from CHANGELOG.md
         run: |
+          if [ -f .github/release-notice.md ]; then
+            cat .github/release-notice.md > notes.md
+            echo >> notes.md
+          else
+            : > notes.md
+          fi
           awk -v v="${{ steps.version.outputs.version }}" '
             /^## / { on = ($2 == v); next }
             on { print }
-          ' CHANGELOG.md > notes.md
+          ' CHANGELOG.md >> notes.md
           cat >> notes.md <<'NOTES'
 
           ### Install
